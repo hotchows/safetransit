@@ -412,7 +412,7 @@ function nowISO(){return new Date().toISOString()}
 function fmtLocal(iso){try{var d=new Date(iso);var s=d.toLocaleString((LOCALES[lang]||"en-US"),{month:'2-digit',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});return String(s).replace(/,\s*/,' ')}catch(e){return String(iso)}}
 var queueCollapsedOverride=null,expandedItems={};
 function isQueueCollapsed(n){if(queueCollapsedOverride!==null)return queueCollapsedOverride;return n>3}
-function updateQueueToggle(n){var t=$("queueToggle");if(!t)return;var c=isQueueCollapsed(n);t.setAttribute("aria-expanded",c?"false":"true");var txt=$("queueToggleTxt");if(txt)txt.textContent=c?t("q_show",{n:n}):t("q_hide",{n:n})}
+function updateQueueToggle(n){var el=$("queueToggle");if(!el)return;var c=isQueueCollapsed(n);el.setAttribute("aria-expanded",c?"false":"true");var txt=$("queueToggleTxt");if(txt)txt.textContent=c?t("q_show",{n:n}):t("q_hide",{n:n})}
 var syncRetryTimer=null;
 function scheduleSyncRetry(retrySec){try{if(syncRetryTimer)clearTimeout(syncRetryTimer)}catch(e){}var ms=Math.max(0,(Number(retrySec)||0)*1000+1000);syncRetryTimer=setTimeout(function(){syncRetryTimer=null;try{autoSync()}catch(e){}},ms)}
 function feedMarkSuccess(){var st;try{st=JSON.parse(localStorage.getItem(FEEDKEY)||"{}")}catch(e){st={}}
