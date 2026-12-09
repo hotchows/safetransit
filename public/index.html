@@ -41,6 +41,9 @@ button,.btn{font:inherit}
 .btn.secondary{background:transparent;color:var(--amber2);border-color:#4a3823}
 .btn.ghost{background:#0e1420;color:var(--ink);border-color:var(--line)}
 textarea,input[type=text],select{width:100%;background:#0e1420;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px;font:inherit}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}
+.chip{border:1px solid #4a3823;background:#1d1508;color:var(--amber2);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;min-height:44px}
+.chip:active{transform:scale(.97)}
 label{font-size:13px;color:var(--mut)}
 .muted{color:var(--mut);font-size:13px}.tiny{font-size:12px;color:var(--mut)}
 .status{font-size:13px;border:1px dashed var(--line);border-radius:10px;padding:10px;background:#0d1220}
@@ -186,6 +189,7 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
     <h2>Report details (optional)</h2>
     <label for="note">What happened? (no names required)</label>
     <textarea id="note" rows="3" placeholder="e.g. Northbound platform, near stairwell. No names."></textarea>
+    <div class="chips" id="phraseChips" aria-label="Quick phrases — tap to add"></div>
     <div class="row" style="margin-top:8px">
       <button class="btn ghost" id="gpsBtn">📍 Attach GPS</button>
       <label class="btn ghost" for="photo" style="cursor:pointer">📷 Add photo (EXIF stripped)</label>
@@ -193,6 +197,11 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
       <input type="file" id="photo" accept="image/*,video/*" hidden>
       <input type="file" id="cameraPhoto" accept="image/*" capture="environment" hidden>
     </div>
+    <div class="row" id="ocrRow" hidden style="margin-top:8px">
+      <button class="btn secondary" id="ocrBtn">🔤 Read text from photo (on-device)</button>
+      <button class="btn ghost" id="ocrClear" hidden>Clear auto-read text</button>
+    </div>
+    <p class="tiny" id="ocrStatus" aria-live="polite"></p>
     <canvas id="imgPreview" width="640" height="360" aria-label="Stripped photo preview"></canvas>
     <p class="tiny" id="photoNote">Photos are re-drawn on-device (canvas) so GPS/EXIF metadata is removed before queueing.</p>
     <p class="status" id="locStatus">Location: not attached yet.</p>
@@ -236,7 +245,7 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
 
   <section class="card" aria-label="Privacy">
     <h2>Zero-knowledge privacy</h2>
-    <p class="muted">No login. No accounts. No IP logging by this app (there is no report server to log you — the queue lives on your device until <em>you</em> choose to share/export it). Photos are canvas re-encoded so EXIF/GPS tags are stripped. Wiping the device queue deletes everything.</p>
+    <p class="muted">No login. No accounts. No IP logging by this app (there is no report server to log you — the queue lives on your device until <em>you</em> choose to share/export it). Photos are canvas re-encoded so EXIF/GPS tags are stripped. Photo text is read on your device only. No image is uploaded for analysis. Wiping the device queue deletes everything.</p>
   </section>
 
   <footer>In honor of <b>Jacky Liang</b> — may every rider get home safe. · <a href="/apps/">← The Apps &amp; Tools Shelf</a></footer>
@@ -383,7 +392,7 @@ function autoSync(){
     $("syncStatus").textContent="No report server configured — reports stay encrypted-on-device ("+pending.length+" queued). Export JSON to share manually.";
   });
 }
-document.querySelectorAll(".report-btn").forEach(function(b){b.addEventListener("click",function(){var t=b.getAttribute("data-type");var sel=$("reportType");if(sel)sel.value=t;enqueue(t)})});
+document.querySelectorAll(".report-btn").forEach(function(b){b.addEventListener("click",function(){var t=b.getAttribute("data-type");var sel=$("reportType");if(sel)sel.value=t;renderChips();enqueue(t)})});
 $("submitReport").addEventListener("click",function(){var sel=$("reportType");enqueue(sel?sel.value:"Other")});
 $("gpsBtn").addEventListener("click",function(){
   if(!("geolocation" in navigator)){$("locStatus").textContent="Location: this browser denied geolocation.";return}
@@ -403,7 +412,10 @@ $("cameraPhoto").addEventListener("change",function(ev){
   try{ev.target.value=""}catch(e){}
 });
 function handlePhotoFile(f){
-  lastFile=f;lastStrippedFile=null;
+  lastFile=f;lastStrippedFile=null;lastOcrInsert=null;
+  var ocrRow=$("ocrRow");if(ocrRow)ocrRow.hidden=true;
+  var ocrClear=$("ocrClear");if(ocrClear)ocrClear.hidden=true;
+  var ocrStatus=$("ocrStatus");if(ocrStatus)ocrStatus.textContent="";
   if(f.type&&f.type.indexOf("video")===0){
     $("imgPreview").style.display="none";lastPhoto=null;
     $("photoNote").textContent="Video attached ("+f.name+"). Note: video container metadata cannot be fully stripped on-device — sharing attaches it only after your explicit confirm, without GPS.";
@@ -418,9 +430,24 @@ function handlePhotoFile(f){
     try{lastPhoto=c.toDataURL("image/jpeg",0.82).slice(0,48000)+"…(truncated preview)"}catch(e){lastPhoto=true}
     try{c.toBlob(function(b){if(b){lastStrippedFile=new File([b],"safetransit-stripped.jpg",{type:"image/jpeg"})}},"image/jpeg",0.82)}catch(e){}
     $("photoNote").textContent="Photo attached (EXIF stripped via on-device re-encode). Original file never queued or shared — only the stripped copy is used.";
+    var ocrRow2=$("ocrRow");if(ocrRow2)ocrRow2.hidden=false;
   };
   img.src=URL.createObjectURL(f);
 }
+// On-device OCR (lazy-loaded Tesseract.js WASM — never bundled, never precached in sw.js).
+// NO image bytes leave the device: recognition runs locally against the EXIF-stripped canvas.
+var OCR_PREFIX="[Auto-read from photo — edit if needed]: ";
+var lastOcrInsert=null,ocrLoading=null;
+function ocrStatus(t){var s=$("ocrStatus");if(s)s.textContent=t}
+function loadTesseract(){if(window.Tesseract&&window.Tesseract.recognize)return Promise.resolve(window.Tesseract);if(ocrLoading)return ocrLoading;ocrLoading=new Promise(function(res,rej){var s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js";s.onload=function(){if(window.Tesseract&&window.Tesseract.recognize){res(window.Tesseract)}else{rej(new Error("OCR library failed to initialize"))}};s.onerror=function(){rej(new Error("OCR library failed to load (network required once)"))};document.head.appendChild(s)});return ocrLoading}
+function insertOcrDraft(text){var clean=String(text==null?"":text).replace(/\s+/g," ").trim();if(!clean){ocrStatus("No readable text found in this photo. You can still type details manually.");return}var ta=$("note");var block=OCR_PREFIX+clean;var cur=ta.value||"";lastOcrInsert=block;ta.value=(cur&&cur.trim()?cur.replace(/\s+$/,"")+"\n"+block:block);var clr=$("ocrClear");if(clr)clr.hidden=false;ocrStatus("Photo text added as an editable draft — review and edit if needed.")}
+$("ocrBtn").addEventListener("click",function(){var btn=$("ocrBtn");btn.disabled=true;ocrStatus("Reading text from photo…");loadTesseract().then(function(T){var src=$("imgPreview");return T.recognize(src,"eng",{logger:function(m){if(m&&(m.status==="recognizing text"||m.status==="recognizing")&&typeof m.progress==="number"){ocrStatus("Reading text from photo… "+Math.round(m.progress*100)+"%")}}})}).then(function(r){var txt=r&&r.data&&r.data.text?r.data.text:"";insertOcrDraft(txt)}).catch(function(e){ocrStatus("Could not read text from this photo ("+((e&&e.message)||e)+"). You can still type details manually.")}).then(function(){btn.disabled=false})});
+$("ocrClear").addEventListener("click",function(){var ta=$("note");var v=ta.value;var i=v.indexOf(OCR_PREFIX);if(i!==-1){var j=v.indexOf("\n",i);v=(v.slice(0,i)+(j===-1?"":v.slice(j+1))).replace(/\n{3,}/g,"\n\n").trim();ta.value=v}else if(lastOcrInsert&&v.indexOf(lastOcrInsert)!==-1){ta.value=v.replace(lastOcrInsert,"").replace(/\n{3,}/g,"\n\n").trim()}lastOcrInsert=null;$("ocrClear").hidden=true;ocrStatus("Auto-read text cleared. Your other notes were kept.")});
+// Quick-phrase chips per category — one tap appends to the details box (editable, never auto-submitted)
+var PHRASES={Assault:["Physical assault","Threatened me","Blocked exit","Called for help"],Harassment:["Verbal harassment","Unwanted touching","Following me"],Medical:["Medical assistance needed","Person injured","Person collapsed"],Other:["Blocked exit","Broken lighting","Suspicious behavior"]};
+function currentType(){var sel=$("reportType");return sel?sel.value:"Other"}
+function renderChips(){var box=$("phraseChips");if(!box)return;box.innerHTML="";var list=PHRASES[currentType()]||PHRASES.Other;list.forEach(function(p){var b=document.createElement("button");b.type="button";b.className="chip";b.textContent=p;b.setAttribute("aria-label","Add phrase: "+p);b.addEventListener("click",function(){var ta=$("note");var cur=ta.value||"";ta.value=(cur&&cur.trim()&&!/\s$/.test(cur)?cur+" "+p:(cur+ (cur&&!/\s$/.test(cur)&&cur?" ":"")+p));ta.focus()});box.appendChild(b)})}
+$("reportType").addEventListener("change",renderChips);
 $("syncBtn").addEventListener("click",autoSync);
 $("queueToggle").addEventListener("click",function(){var n=loadQ().length;var c=isQueueCollapsed(n);queueCollapsedOverride=!c;renderQ()});
 $("exportBtn").addEventListener("click",function(){
@@ -428,7 +455,7 @@ $("exportBtn").addEventListener("click",function(){
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="safetransit-queue.json";a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
 });
-$("wipeBtn").addEventListener("click",function(){if(confirm("Delete ALL queued reports on this device?")){localStorage.removeItem(QKEY);lastPhoto=null;$("imgPreview").style.display="none";renderQ();$("syncStatus").textContent="Device queue wiped."}});
+$("wipeBtn").addEventListener("click",function(){if(confirm("Delete ALL queued reports on this device?")){localStorage.removeItem(QKEY);lastPhoto=null;lastOcrInsert=null;var ocrR=$("ocrRow");if(ocrR)ocrR.hidden=true;ocrStatus("");$("imgPreview").style.display="none";renderQ();$("syncStatus").textContent="Device queue wiped."}});
 // Victim-help live ZIP/city filter
 $("helpSearch").addEventListener("input",function(){
   var q=$("helpSearch").value.trim().toLowerCase();
@@ -551,7 +578,7 @@ else if(/Android/.test(navigator.userAgent)){$("pwaState").textContent="Android 
 else{$("pwaState").textContent="Desktop: Chrome/Edge offer Install via the address-bar icon; otherwise use the phone steps."}
 // SW
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(function(){})})}
-setNet();renderQ();updateBadge();
+setNet();renderQ();renderChips();updateBadge();
 if(location.hash==="#install"){$("installModal").classList.add("open")}
 })();
 </script>
