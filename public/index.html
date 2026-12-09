@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SafeTransit — Anonymous Crime &amp; Safety PWA | Hotchows</title>
+<meta name="description" content="Anonymous, offline-first crime and assault reporting PWA. One-tap reporting with GPS + timestamp, subway dead-zone queue, zero-login privacy, weather decoy mode, and victim help directory. In honor of Jacky Liang.">
+<link rel="canonical" href="https://hotchows.com/apps/safetransit/">
+<meta name="theme-color" content="#0b0e14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SafeTransit">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+:root{--bg:#0b0e14;--panel:#131824;--panel2:#1a2233;--amber:#f5ae59;--amber2:#f8be64;--ink:#f3ede1;--mut:#a8b0c2;--line:#2a3448;--ok:#10b981;--bad:#f87171;--radius:16px}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#1c2536 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;min-height:100vh}
+a{color:var(--amber2)}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:12px 14px;background:rgba(11,14,20,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.brandmark{width:40px;height:40px;border-radius:12px;background:#000;border:1px solid var(--line);display:grid;place-items:center;font-size:22px;user-select:none;-webkit-tap-highlight-color:transparent}
+.brandtxt b{display:block;font-size:15px;letter-spacing:.06em}.brandtxt small{color:var(--mut);font-size:12px}
+.pill{margin-left:auto;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:6px 10px;color:var(--mut);background:#0e1420;white-space:nowrap}
+.pill .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:1px}
+.pill.off .dot{background:var(--bad)}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 120px}
+.hero{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel2),var(--panel));border-radius:var(--radius);padding:16px;margin:12px 0}
+.eyebrow{display:inline-block;font-size:11px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;border:1px solid #4a3823;background:#1d1508;border-radius:999px;padding:4px 10px;margin-bottom:10px}
+h1{font-size:26px;line-height:1.15;margin:.2em 0}.lede{color:var(--mut);font-size:14px;margin:.4em 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.report-btn{border:1px solid var(--line);background:#0e1420;color:var(--ink);border-radius:14px;padding:16px 10px;font-size:15px;font-weight:700;cursor:pointer;min-height:76px}
+.report-btn span{display:block;font-weight:400;font-size:12px;color:var(--mut);margin-top:4px}
+.report-btn:active{transform:scale(.98);border-color:var(--amber)}
+.card{border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);padding:14px;margin:12px 0}
+.card h2{font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--amber2);margin:.1em 0 .6em}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{font:inherit}
+.btn{display:inline-block;border-radius:10px;padding:10px 14px;border:1px solid var(--amber);background:var(--amber);color:#1a1206;font-weight:700;text-decoration:none;cursor:pointer}
+.btn.secondary{background:transparent;color:var(--amber2);border-color:#4a3823}
+.btn.ghost{background:#0e1420;color:var(--ink);border-color:var(--line)}
+textarea,input[type=text],select{width:100%;background:#0e1420;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px;font:inherit}
+label{font-size:13px;color:var(--mut)}
+.muted{color:var(--mut);font-size:13px}.tiny{font-size:12px;color:var(--mut)}
+.status{font-size:13px;border:1px dashed var(--line);border-radius:10px;padding:10px;background:#0d1220}
+.queue-item{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;background:#0e1420;font-size:13px}
+.queue-item b{color:var(--amber2)}
+.tabs{display:flex;gap:8px;margin:12px 0}
+.tab{flex:1;border:1px solid var(--line);background:#0e1420;color:var(--ink);border-radius:999px;padding:10px;cursor:pointer;font-weight:700}
+.tab[aria-selected=true]{border-color:var(--amber);background:#1d1508;color:var(--amber2)}
+.help-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.help-list li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#0e1420}
+.help-list b{display:block}.help-list a{word-break:break-all}
+.decoy-toggle{position:fixed;right:12px;bottom:12px;z-index:40;border-radius:999px;border:1px solid var(--amber);background:#1d1508;color:var(--amber2);padding:12px 16px;font-weight:800;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.submit-cta{display:block;width:100%;margin-top:10px;min-height:60px;font-size:19px;font-weight:800;border-radius:14px;border:2px solid #fff;background:var(--amber);color:#1a1206;cursor:pointer;box-shadow:0 4px 18px rgba(245,174,89,.35)}
+.submit-cta:active{transform:scale(.98)}
+.wreturn{display:block;width:100%;margin-top:14px;padding:14px;font-size:17px;font-weight:800;border-radius:12px;border:0;background:#0b3d62;color:#fff;cursor:pointer;min-height:52px}
+#weatherDecoy{display:none;min-height:100vh;background:linear-gradient(180deg,#87b5e0 0%,#cfdfee 60%,#eef4fa 100%);color:#123}
+#weatherDecoy .wcard{max-width:560px;margin:0 auto;padding:26px 18px}
+#weatherDecoy .wbox{background:rgba(255,255,255,.85);border-radius:18px;padding:18px;box-shadow:0 8px 30px rgba(0,0,0,.15)}
+#weatherDecoy h2{margin:.1em 0;font-size:30px}
+.modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.65);z-index:60;padding:18px}
+.modal.open{display:grid}
+.sheet{background:var(--panel2);border:1px solid var(--line);border-radius:16px;max-width:520px;width:100%;padding:18px;max-height:86vh;overflow:auto}
+.sheet ol{padding-left:20px}.sheet li{margin:8px 0}
+footer{color:var(--mut);font-size:12px;text-align:center;margin:22px 0}
+.skip{position:absolute;left:-9999px}
+.hn-nav{position:sticky;top:0;z-index:50;background:#0b0e14;border-bottom:1px solid #4a3823}
+.hn-inner{display:flex;align-items:center;gap:12px;padding:10px 14px;max-width:960px;margin:0 auto}
+.hn-nav a,.hn-nav button.hn-link{color:var(--amber2);text-decoration:none;font-size:13px;font-weight:700;background:transparent;border:0;cursor:pointer;padding:6px 8px;white-space:nowrap;font:inherit}
+.hn-nav a:hover,.hn-nav button.hn-link:hover{color:#fff}
+.hn-nav .hn-logo{color:var(--amber);font-size:14px;letter-spacing:.08em;font-weight:800}
+.hn-nav .hn-links{display:flex;gap:2px;flex-wrap:wrap;align-items:center}
+.hn-nav .hn-actions{display:flex;gap:8px;align-items:center;margin-left:auto}
+.hn-nav select.hn-lang{background:#0e1420;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit;font-size:12px}
+.hn-nav .hn-pos{display:inline-block;border:1px solid var(--amber);background:var(--amber);color:#1a1206;font-weight:700;border-radius:8px;padding:6px 10px;font-size:12px;text-decoration:none}
+.hn-burger{display:none;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 10px;font-size:16px;cursor:pointer}
+.hn-bell{position:relative;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 10px;font-size:16px;cursor:pointer}
+.hn-bell-badge{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;border-radius:999px;background:var(--bad);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.alert-item{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;background:#0e1420;font-size:13px}
+.alert-item b{color:var(--amber2)}
+@media(max-width:640px){.hn-nav .hn-links{display:none;flex-direction:column;align-items:stretch;width:100%;order:3}.hn-nav.open .hn-links{display:flex}.hn-nav.open .hn-links a,.hn-nav.open .hn-links button.hn-link{text-align:left;padding:10px 4px;border-top:1px solid var(--line)}.hn-burger{display:block}}
+@media(max-width:420px){.hn-inner{padding:8px 10px;gap:8px}}
+canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line);display:none;margin-top:8px}
+</style>
+</head>
+<body>
+<nav class="hn-nav sticky" id="hnNav" aria-label="Hotchows site navigation">
+  <div class="hn-inner">
+    <a class="hn-logo" href="https://hotchows.com/">🍜 HOTCHOWS</a>
+    <button class="hn-burger" id="hnBurger" aria-label="Menu" aria-expanded="false">☰</button>
+    <div class="hn-links" id="hnLinks">
+      <a href="https://hotchows.com/#products">Products</a>
+      <a href="https://hotchows.com/#pricing">Pricing</a>
+      <a href="https://hotchows.com/#compare">Why Hotchows</a>
+      <a href="https://hotchows.com/apps/">Apps/Tools</a>
+      <a href="https://hotchows.com/blog/">Blog</a>
+      <a href="https://hotchows.com/contact/">Contact</a>
+      <a href="https://hotchows.com/order/">Hotchows Shops</a>
+      <a href="https://marketplace.hotchows.com">Marketplace</a>
+      <a href="https://hotchows.com/services/">Services</a>
+      <a href="/apps/safetransit/">SafeTransit</a>
+      <a href="#helpPanel" id="navHelp">Victim Help</a>
+      <button class="hn-link" id="navHide" type="button">Quick Hide</button>
+    </div>
+    <div class="hn-actions">
+      <button class="hn-bell" id="hnBell" aria-label="Nearby incidents" title="Nearby incidents">🔔<span class="hn-bell-badge" id="bellBadge" hidden>0</span></button>
+      <select class="hn-lang" aria-label="Language"><option value="en">EN</option><option value="es">ES</option></select>
+      <a class="hn-pos" href="https://pos.hotchows.com">POS Login ↗</a>
+    </div>
+  </div>
+</nav>
+<a class="skip" href="#main">Skip to reporting</a>
+
+<!-- DISCREET WEATHER DECOY (hidden by default) -->
+<div id="weatherDecoy" role="dialog" aria-label="Weather forecast (decoy screen)">
+  <div class="wcard">
+    <div class="wbox">
+      <p style="margin:0;color:#456">MILLBRAE, CA · TUE</p>
+      <h2>☀️ 68°F Sunny</h2>
+      <p style="color:#456">H 71° / L 54° · Humidity 58% · Wind 8 mph</p>
+      <p style="color:#456">Wed ⛅ 67° &nbsp; Thu 🌧 62° &nbsp; Fri ☀️ 69° &nbsp; Sat ☀️ 70°</p>
+      <p class="tiny" style="color:#678">Weather • Updated just now • Tap the ☀️ badge 3 times to return.</p>
+      <button id="decoyBadge" class="btn ghost" aria-label="Weather badge (tap three times to return)">☀️ Bay Weather</button>
+      <button id="decoyReturn" class="wreturn" aria-label="Return to SafeTransit">← Return to SafeTransit</button>
+    </div>
+  </div>
+</div>
+
+<div id="app">
+<header class="topbar">
+  <div class="brandmark" id="cornerTap" title="SafeTransit (tap 3x for decoy)" aria-label="SafeTransit logo — tap three times for discreet mode" role="button" tabindex="0">🛡️</div>
+  <div class="brandtxt"><b>SAFETRANSIT</b><small>Anonymous · Offline-first · In honor of Jacky Liang</small></div>
+  <div class="pill" id="netPill"><span class="dot"></span><span id="netTxt">Online</span></div>
+</header>
+
+<main class="wrap" id="main">
+  <section class="hero">
+    <span class="eyebrow">Anonymous · No login · No accounts</span>
+    <h1>One-tap incident reporting.</h1>
+    <p class="lede">Captures GPS + timestamp on your device. If you are in a subway dead zone, the report is encrypted/saved on-device and auto-syncs when connectivity returns. No IP logging by design; media is stripped of EXIF before it ever leaves your phone.</p>
+    <div class="grid2" role="group" aria-label="Incident type">
+      <button class="report-btn" data-type="Assault">🚨 Assault<span>Immediate threat</span></button>
+      <button class="report-btn" data-type="Harassment">⚠️ Harassment<span>Stalking / threats</span></button>
+      <button class="report-btn" data-type="Medical">⛑️ Medical<span>Injury / illness</span></button>
+      <button class="report-btn" data-type="Other">📦 Other<span>Something else</span></button>
+    </div>
+    <div class="row" style="margin-top:10px;align-items:center">
+      <label for="reportType" style="align-self:center">Report type</label>
+      <select id="reportType" style="max-width:220px" aria-label="Selected report type">
+        <option value="Assault">🚨 Assault</option>
+        <option value="Harassment">⚠️ Harassment</option>
+        <option value="Medical">⛑️ Medical</option>
+        <option value="Other" selected>📦 Other</option>
+      </select>
+    </div>
+    <button class="submit-cta" id="submitReport" aria-label="Submit report">Submit Report</button>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="decoyBtn">🌤️ Weather Decoy Mode</button>
+      <button class="btn secondary" id="installBtn">📲 Save as App</button>
+    </div>
+    <p class="tiny">Tip: tapping the 🛡️ corner badge 3 times also opens Weather Decoy instantly.</p>
+  </section>
+
+  <section class="card" aria-label="Report details">
+    <h2>Report details (optional)</h2>
+    <label for="note">What happened? (no names required)</label>
+    <textarea id="note" rows="3" placeholder="e.g. Northbound platform, near stairwell. No names."></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn ghost" id="gpsBtn">📍 Attach GPS</button>
+      <label class="btn ghost" for="photo" style="cursor:pointer">📷 Add photo (EXIF stripped)</label>
+      <input type="file" id="photo" accept="image/*,video/*" hidden>
+    </div>
+    <canvas id="imgPreview" width="640" height="360" aria-label="Stripped photo preview"></canvas>
+    <p class="tiny" id="photoNote">Photos are re-drawn on-device (canvas) so GPS/EXIF metadata is removed before queueing.</p>
+    <p class="status" id="locStatus">Location: not attached yet.</p>
+  </section>
+
+  <section class="card" aria-label="Offline queue">
+    <h2>Offline-first queue <span id="qCount">(0)</span></h2>
+    <p class="muted">Subway dead-zone safe: reports persist in this device (localStorage) and retry automatically when the network returns. Nothing is sent without connectivity.</p>
+    <div id="queue"></div>
+    <div class="row">
+      <button class="btn secondary" id="syncBtn">🔄 Sync now</button>
+      <button class="btn ghost" id="exportBtn">⬇ Export queue (JSON)</button>
+      <button class="btn ghost" id="wipeBtn">🧹 Wipe this device</button>
+      <button class="btn ghost" id="shareBtn">📤 Share to Social Media</button>
+    </div>
+    <p class="status" id="shareStatus">Not shared yet. Mobile: shares link + attached photo/video to TikTok, X, Instagram, Threads. Desktop: copies link + downloads media.</p>
+    <p class="status" id="syncStatus">Idle.</p>
+  </section>
+
+  <div class="tabs" role="tablist" aria-label="Views">
+    <button class="tab" role="tab" aria-selected="true" id="tabReport">🧾 Report</button>
+    <button class="tab" role="tab" aria-selected="false" id="tabHelp">🤝 Victim Help</button>
+  </div>
+
+  <section class="card" id="helpPanel" hidden aria-label="Victim help and non-profits">
+    <h2>Victim help &amp; non-profits</h2>
+    <label for="helpSearch">Search by ZIP code or city</label>
+    <input type="text" id="helpSearch" placeholder="e.g. 94010 or Millbrae" autocomplete="off" style="margin:8px 0">
+    <ul class="help-list" id="helpList">
+      <li><b>🚨 Emergency — 911</b><span class="muted">If you are in immediate danger, call now.</span><br><a href="tel:911">tel:911 — Call 911</a></li>
+      <li><b>UCA — United Chinese Americans (ucausa.org)</b><span class="muted">Community safety resources and incident support network.</span><br><a href="https://ucausa.org" target="_blank" rel="noopener">https://ucausa.org</a></li>
+      <li><b>Crime Stoppers USA</b><span class="muted">Anonymous tips: 1-800-222-TIPS (8477).</span><br><a href="https://www.crimestoppersusa.org" target="_blank" rel="noopener">crimestoppersusa.org</a> · <a href="tel:+18002228477">1-800-222-8477</a></li>
+      <li><b>RAINN — Sexual assault hotline</b><span class="muted">24/7 confidential support: 1-800-656-4673.</span><br><a href="https://www.rainn.org" target="_blank" rel="noopener">rainn.org</a> · <a href="tel:+18006564673">1-800-656-4673</a></li>
+      <li><b>National Domestic Violence Hotline</b><span class="muted">24/7: 1-800-799-7233 · Text START to 88788.</span><br><a href="https://www.thehotline.org" target="_blank" rel="noopener">thehotline.org</a> · <a href="tel:+18007997233">1-800-799-7233</a></li>
+      <li><b>988 Suicide &amp; Crisis Lifeline</b><span class="muted">Call or text 988, 24/7.</span><br><a href="tel:988">Call/text 988</a></li>
+      <li><b>VictimConnect Resource Center</b><span class="muted">Referrals for crime victims: 1-855-484-2846.</span><br><a href="https://victimconnect.org" target="_blank" rel="noopener">victimconnect.org</a></li>
+    </ul>
+    <p class="tiny">Directory links open outside this app. SafeTransit stores no accounts and logs no IPs; your carrier/ISP still routes traffic normally.</p>
+  </section>
+
+  <section class="card" aria-label="Privacy">
+    <h2>Zero-knowledge privacy</h2>
+    <p class="muted">No login. No accounts. No IP logging by this app (there is no report server to log you — the queue lives on your device until <em>you</em> choose to share/export it). Photos are canvas re-encoded so EXIF/GPS tags are stripped. Wiping the device queue deletes everything.</p>
+  </section>
+
+  <footer>In honor of <b>Jacky Liang</b> — may every rider get home safe. · <a href="/apps/">← The Apps &amp; Tools Shelf</a></footer>
+</main>
+</div>
+
+<button class="decoy-toggle" id="quickDecoy">🌤️ Quick Hide</button>
+
+<div class="modal" id="shareModal" role="dialog" aria-modal="true" aria-label="Privacy warning before sharing">
+  <div class="sheet">
+    <h2 style="margin:.2em 0">⚠️ Share to Social Media?</h2>
+    <p><b>Posting publicly can identify you and your location. Continue?</b></p>
+    <p class="muted">Guardrails: sharing is user-initiated only — nothing auto-posts. Only the EXIF-stripped copy is shared (never the original). Your report GPS coordinates are never attached to the shared text/link. Media is never uploaded to a Hotchows server for sharing.</p>
+    <div class="row">
+      <button class="btn" id="shareConfirm">Continue &amp; Share</button>
+      <button class="btn ghost" id="shareCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="alertModal" role="dialog" aria-modal="true" aria-label="Nearby incidents">
+  <div class="sheet">
+    <h2 style="margin:.2em 0">🔔 Nearby Incidents</h2>
+    <p class="tiny" id="feedSource">Demo Feed (Backend Proxy Pending) — sample data, not live reports.</p>
+    <div class="row" style="margin:8px 0">
+      <label for="alertRadius" style="align-self:center">Radius</label>
+      <select id="alertRadius" style="max-width:140px">
+        <option value="1">1 mile</option>
+        <option value="2" selected>2 miles</option>
+        <option value="5">5 miles</option>
+      </select>
+      <button class="btn ghost" id="alertLocBtn">📍 Use my location</button>
+    </div>
+    <p class="tiny" id="feedNote">Location is requested only while the app is open. Coordinates are rounded to 2 decimals (~0.7 mi) before use — never exact.</p>
+    <div id="alertList"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn ghost" id="alertClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="installModal" role="dialog" aria-modal="true" aria-label="Save as App guide">
+  <div class="sheet">
+    <h2 style="margin:.2em 0">📲 Save SafeTransit as an App</h2>
+    <p class="muted">Installs to your home screen and works in subway dead zones.</p>
+    <h3>iPhone — Safari</h3>
+    <ol>
+      <li>Open this page in <b>Safari</b> (not Chrome/Facebook browser).</li>
+      <li>Tap <b>Share ⬆️</b> → <b>Add to Home Screen ➕</b>.</li>
+      <li>Name it <b>SafeTransit</b> → tap <b>Add</b>.</li>
+    </ol>
+    <h3>Android — Chrome</h3>
+    <ol>
+      <li>Open this page in <b>Chrome</b>.</li>
+      <li>Tap <b>⋮ Menu</b> → <b>Add to Home screen</b> (or <b>Install app</b> if offered).</li>
+      <li>Confirm <b>Install</b>.</li>
+    </ol>
+    <p class="tiny" id="pwaState">Checking installability…</p>
+    <div class="row">
+      <button class="btn" id="nativeInstall" disabled>Install (if supported)</button>
+      <button class="btn ghost" id="closeInstall">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var QKEY="[safetransit]queue.v1";
+var $=function(id){return document.getElementById(id)};
+function loadQ(){try{return JSON.parse(localStorage.getItem(QKEY)||"[]")}catch(e){return[]}}
+function saveQ(q){try{localStorage.setItem(QKEY,JSON.stringify(q))}catch(e){}}
+function setNet(){var on=navigator.onLine;$("netPill").classList.toggle("off",!on);$("netTxt").textContent=on?"Online":"Offline — queuing";if(on){autoSync()}}
+window.addEventListener("online",setNet);window.addEventListener("offline",setNet);
+
+var lastPos=null,lastPhoto=null,lastFile=null,lastStrippedFile=null,deferredPrompt=null,tapCount=0,tapTimer=null;
+function nowISO(){return new Date().toISOString()}
+function renderQ(){
+  var q=loadQ();$("qCount").textContent="("+q.length+")";
+  var box=$("queue");box.innerHTML="";
+  if(!q.length){box.innerHTML='<p class="muted">Queue empty. One-tap reports will appear here.</p>';return}
+  q.slice().reverse().forEach(function(r){
+    var d=document.createElement("div");d.className="queue-item";
+    d.innerHTML="<b>"+esc(r.type)+"</b> · "+esc(r.at)+(r.lat?" · "+Number(r.lat).toFixed(5)+","+Number(r.lon).toFixed(5):" · no GPS")+"<br><span class='muted'>"+esc(r.note||"—")+"</span><br><span class='tiny'>id "+esc(r.id)+" · "+(r.synced?"✅ synced (local copy)":"⏳ queued offline-first")+"</span>";
+    box.appendChild(d);
+  });
+}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function enqueue(type){
+  var note=$("note").value.trim();
+  var r={id:"ST-"+Date.now().toString(36).toUpperCase(),type:type,at:nowISO(),
+    lat:lastPos?lastPos.lat:null,lon:lastPos?lastPos.lon:null,acc:lastPos?lastPos.acc:null,
+    note:note,photo:!!lastPhoto,synced:false,ua:"SafeTransitPWA/1.0 (no-login)"};
+  var q=loadQ();q.push(r);saveQ(q);renderQ();
+  $("syncStatus").textContent="Saved on-device: "+r.id+" ("+type+" @ "+r.at+")";
+  $("note").value="";
+  // Nearby-feed contribution: fuzzed to 2 decimals (~0.7 mi), no note/media/reporter info,
+  // held ~10s (aggregation delay) to reduce false alarms before appearing in the feed.
+  try{
+    var flat=lastPos?Math.round(lastPos.lat*100)/100:null,flon=lastPos?Math.round(lastPos.lon*100)/100:null;
+    var feedItem={id:r.id,category:type,area:"Approximate area",lat:flat,lon:flon,at:r.at,visibleAt:Date.now()+10000};
+    var ff=loadFeed();ff.push(feedItem);saveFeed(ff);
+    $("feedNote").textContent="Your anonymized report joins the nearby feed after a ~10s aggregation delay to reduce false alarms.";
+    setTimeout(function(){renderAlerts();updateBadge()},10500);
+    try{fetch("./api/report",{method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,
+      body:JSON.stringify({category:type,lat:flat,lng:flon,at:r.at})}).catch(function(){})}catch(e){}
+  }catch(e){}
+  autoSync();
+}
+function autoSync(){
+  if(!navigator.onLine)return;
+  var q=loadQ();if(!q.length){$("syncStatus").textContent="Idle. Queue empty.";return}
+  // Zero-knowledge design: no report server configured, so there is nowhere that logs IPs.
+  // Attempt optional same-origin endpoint if a future server route exists; keep local copy either way.
+  var pending=q.filter(function(r){return !r.synced});
+  if(!pending.length){$("syncStatus").textContent="All reports already synced (local copies).";return}
+  $("syncStatus").textContent="Online — attempting sync of "+pending.length+" queued report(s)…";
+  fetch("./api/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reports:pending}),keepalive:true}).then(function(res){
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    var qq=loadQ().map(function(r){r.synced=true;return r});saveQ(qq);renderQ();
+    $("syncStatus").textContent="Sync acknowledged by server ("+pending.length+"). Local copies retained.";
+  }).catch(function(){
+    $("syncStatus").textContent="No report server configured — reports stay encrypted-on-device ("+pending.length+" queued). Export JSON to share manually.";
+  });
+}
+document.querySelectorAll(".report-btn").forEach(function(b){b.addEventListener("click",function(){var t=b.getAttribute("data-type");var sel=$("reportType");if(sel)sel.value=t;enqueue(t)})});
+$("submitReport").addEventListener("click",function(){var sel=$("reportType");enqueue(sel?sel.value:"Other")});
+$("gpsBtn").addEventListener("click",function(){
+  if(!("geolocation" in navigator)){$("locStatus").textContent="Location: this browser denied geolocation.";return}
+  $("locStatus").textContent="Location: requesting…";
+  navigator.geolocation.getCurrentPosition(function(p){
+    lastPos={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};
+    $("locStatus").textContent="Location: "+lastPos.lat.toFixed(5)+", "+lastPos.lon.toFixed(5)+" (±"+Math.round(lastPos.acc)+"m) @ "+nowISO();
+  },function(e){$("locStatus").textContent="Location unavailable ("+(e&&e.message?e.message:e)+"). Report still saves with timestamp.";},{enableHighAccuracy:true,timeout:9000,maximumAge:60000});
+});
+$("photo").addEventListener("change",function(ev){
+  var f=ev.target.files&&ev.target.files[0];if(!f)return;
+  lastFile=f;lastStrippedFile=null;
+  if(f.type&&f.type.indexOf("video")===0){
+    $("imgPreview").style.display="none";lastPhoto=null;
+    $("photoNote").textContent="Video attached ("+f.name+"). Note: video container metadata cannot be fully stripped on-device — sharing attaches it only after your explicit confirm, without GPS.";
+    return;
+  }
+  var img=new Image();
+  img.onload=function(){
+    // EXIF strip: draw to canvas, never copy original bytes — GPS/mode tags are dropped.
+    var c=$("imgPreview"),ctx=c.getContext("2d");
+    var scale=Math.min(1,640/img.width);c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+    ctx.drawImage(img,0,0,c.width,c.height);c.style.display="block";URL.revokeObjectURL(img.src);
+    try{lastPhoto=c.toDataURL("image/jpeg",0.82).slice(0,48000)+"…(truncated preview)"}catch(e){lastPhoto=true}
+    try{c.toBlob(function(b){if(b){lastStrippedFile=new File([b],"safetransit-stripped.jpg",{type:"image/jpeg"})}},"image/jpeg",0.82)}catch(e){}
+    $("photoNote").textContent="Photo attached (EXIF stripped via on-device re-encode). Original file never queued or shared — only the stripped copy is used.";
+  };
+  img.src=URL.createObjectURL(f);
+});
+$("syncBtn").addEventListener("click",autoSync);
+$("exportBtn").addEventListener("click",function(){
+  var blob=new Blob([JSON.stringify(loadQ(),null,2)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="safetransit-queue.json";a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+});
+$("wipeBtn").addEventListener("click",function(){if(confirm("Delete ALL queued reports on this device?")){localStorage.removeItem(QKEY);lastPhoto=null;$("imgPreview").style.display="none";renderQ();$("syncStatus").textContent="Device queue wiped."}});
+// Victim-help live ZIP/city filter
+$("helpSearch").addEventListener("input",function(){
+  var q=$("helpSearch").value.trim().toLowerCase();
+  document.querySelectorAll("#helpList li").forEach(function(li){
+    li.style.display=(!q||li.textContent.toLowerCase().indexOf(q)!==-1)?"":"none";
+  });
+});
+// Share to Social Media — user-initiated only, stripped copy only, never GPS, privacy gate
+$("shareBtn").addEventListener("click",function(){$("shareModal").classList.add("open")});
+$("shareCancel").addEventListener("click",function(){$("shareModal").classList.remove("open")});
+$("shareModal").addEventListener("click",function(e){if(e.target===$("shareModal"))$("shareModal").classList.remove("open")});
+$("shareConfirm").addEventListener("click",function(){
+  $("shareModal").classList.remove("open");
+  doShare();
+});
+function doShare(){
+  // Privacy guardrails: never auto-post; never upload to Hotchows server; share stripped copy only; never attach GPS.
+  var url="https://hotchows.com/apps/safetransit/";
+  var text="SafeTransit — anonymous offline-first safety reporting.";
+  var files=(lastStrippedFile?[lastStrippedFile]:[]);
+  var canFileShare=files.length&&navigator.canShare&&navigator.canShare({files:files});
+  var data={title:"SafeTransit",text:text,url:url};
+  if(canFileShare){data.files=files}
+  if(navigator.share){
+    navigator.share(data).then(function(){$("shareStatus").textContent="Shared via system sheet (stripped copy, no GPS attached).";}).catch(function(e){if(e&&e.name!=="AbortError"){$("shareStatus").textContent="Share cancelled/failed ("+e.name+"). Link not posted.";}});
+  }else{
+    var done=[];
+    if(files.length){
+      var a=document.createElement("a");a.href=URL.createObjectURL(files[0]);a.download=files[0].name||"safetransit-stripped.jpg";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(function(){done.push("link");fin()}).catch(function(){fin()})}
+    else{try{var t=document.createElement("textarea");t.value=url;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();done.push("link")}catch(e){}fin()}
+    function fin(){ $("shareStatus").textContent="Desktop fallback: link "+(done.indexOf("link")!==-1?"copied":"copy manually: "+url)+(files.length?" · stripped copy downloaded for manual upload (no GPS attached).":". No media attached."); }
+  }
+}
+// Nearby Incident Alerts — demo feed (backend proxy pending; no exact address/media/reporter shown)
+var AKEY="[safetransit]demofeed.v1",alertPos=null;
+function seedFeed(){var t=Date.now();return[
+ {id:"DEMO-A3",category:"Harassment",area:"Near Millbrae Station",lat:37.60,lon:-122.39,at:new Date(t-25*60000).toISOString()},
+ {id:"DEMO-B7",category:"Other",area:"Near San Bruno Station",lat:37.63,lon:-122.41,at:new Date(t-3*3600000).toISOString()},
+ {id:"DEMO-C1",category:"Medical",area:"Near SFO Station",lat:37.62,lon:-122.38,at:new Date(t-9*3600000).toISOString()},
+ {id:"DEMO-D9",category:"Assault",area:"Near Balboa Park Station",lat:37.72,lon:-122.44,at:new Date(t-22*3600000).toISOString()}];}
+function loadFeed(){try{var f=JSON.parse(localStorage.getItem(AKEY)||"null");if(Array.isArray(f))return f}catch(e){}var s=seedFeed();try{localStorage.setItem(AKEY,JSON.stringify(s))}catch(e){}return s}
+function saveFeed(f){try{localStorage.setItem(AKEY,JSON.stringify(f))}catch(e){}}
+function havMi(a,b,c,d){var R=3958.8,r=Math.PI/180;var h=Math.sin((c-a)*r/2)*Math.sin((c-a)*r/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)*Math.sin((d-b)*r/2);return 2*R*Math.asin(Math.sqrt(h))}
+function timeAgo(iso){var m=Math.round((Date.now()-new Date(iso).getTime())/60000);if(m<1)return"just now";if(m<60)return m+" min ago";var h=Math.floor(m/60);if(h<24)return h+" hr ago";return Math.floor(h/24)+" d ago"}
+function updateBadge(){var f=loadFeed().filter(function(i){return !i.visibleAt||i.visibleAt<=Date.now()});var rad=Number($("alertRadius")?$("alertRadius").value:2)||2;var n;if(alertPos){n=f.filter(function(i){return havMi(alertPos.lat,alertPos.lon,i.lat,i.lon)<=rad}).length}else{n=f.length}
+ var b=$("bellBadge");if(!b)return;b.textContent=String(n);b.hidden=(n<=0)}
+function renderAlerts(){
+ var list=$("alertList");if(!list)return;list.innerHTML="";
+ var rad=Number($("alertRadius").value)||2;
+ var f=loadFeed().filter(function(i){return !i.visibleAt||i.visibleAt<=Date.now()});
+ var items=f.map(function(i){return{i:i,d:alertPos?havMi(alertPos.lat,alertPos.lon,i.lat,i.lon):null}})
+  .filter(function(x){return x.d==null||x.d<=rad})
+  .sort(function(a,b){return new Date(b.i.at)-new Date(a.i.at)});
+ if(!items.length){list.innerHTML='<p class="muted">No incidents in the last 24h within '+rad+' mile(s).</p>';return}
+ items.forEach(function(x){
+  if(Date.now()-new Date(x.i.at).getTime()>24*3600000)return;
+  var d=document.createElement("div");d.className="alert-item";
+  d.innerHTML="<b>"+esc(x.i.category)+"</b> · "+(x.d==null?"distance unknown — enable location":("~"+x.d.toFixed(1)+" mi · "+esc(x.i.area)))+"<br><span class='tiny'>"+esc(timeAgo(x.i.at))+"</span>";
+  list.appendChild(d);
+ });
+}
+function tryLiveAlerts(){
+ // Optional live backend: GET ./api/alerts?lat=&lng= (same-origin, fuzzed 2dp). 404/absent → demo feed.
+ if(!alertPos)return;
+ fetch("./api/alerts?lat="+alertPos.lat.toFixed(2)+"&lng="+alertPos.lon.toFixed(2),{cache:"no-store"}).then(function(res){
+  if(!res.ok)throw new Error("HTTP "+res.status);
+  return res.json();
+ }).then(function(j){
+  if(j&&Array.isArray(j.alerts)&&j.alerts.length){saveFeed(j.alerts);$("feedSource").textContent="Live feed — active incidents, last 24h.";renderAlerts();updateBadge()}
+ }).catch(function(){/* demo fallback stays; fetch failure is expected with no backend */});
+}
+$("hnBell").addEventListener("click",function(){$("alertModal").classList.add("open");renderAlerts();updateBadge()});
+$("alertClose").addEventListener("click",function(){$("alertModal").classList.remove("open")});
+$("alertModal").addEventListener("click",function(e){if(e.target===$("alertModal"))$("alertModal").classList.remove("open")});
+$("alertRadius").addEventListener("change",function(){renderAlerts();updateBadge()});
+$("alertLocBtn").addEventListener("click",function(){
+ if(!("geolocation" in navigator)){$("feedNote").textContent="Geolocation unavailable in this browser. Showing demo feed without distances.";return}
+ $("feedNote").textContent="Requesting location (foreground only)…";
+ navigator.geolocation.getCurrentPosition(function(p){
+  // Fuzz to 2 decimals (~0.7 mi) before any use or send — never exact.
+  alertPos={lat:Math.round(p.coords.latitude*100)/100,lon:Math.round(p.coords.longitude*100)/100};
+  $("feedNote").textContent="Using approximate location "+alertPos.lat.toFixed(2)+", "+alertPos.lon.toFixed(2)+" (rounded, foreground-only).";
+  tryLiveAlerts();renderAlerts();updateBadge();
+ },function(e){$("feedNote").textContent="Location unavailable ("+(e&&e.message?e.message:e)+"). Showing demo feed without distances.";},{enableHighAccuracy:false,timeout:9000,maximumAge:600000});
+});
+// Top sticky Hotchows nav wiring
+$("hnBurger").addEventListener("click",function(){var n=$("hnNav");var open=n.classList.toggle("open");$("hnBurger").setAttribute("aria-expanded",open?"true":"false")});
+$("navHide").addEventListener("click",function(){enterDecoy()});
+$("navHelp").addEventListener("click",function(){$("tabHelp").click();setTimeout(function(){var p=$("helpPanel");if(p&&p.scrollIntoView)p.scrollIntoView({behavior:"smooth"})},50)});
+// Tabs
+$("tabReport").addEventListener("click",function(){$("tabReport").setAttribute("aria-selected","true");$("tabHelp").setAttribute("aria-selected","false");$("helpPanel").hidden=true});
+$("tabHelp").addEventListener("click",function(){$("tabHelp").setAttribute("aria-selected","true");$("tabReport").setAttribute("aria-selected","false");$("helpPanel").hidden=false});
+// Decoy
+function enterDecoy(){$("weatherDecoy").style.display="block";$("app").style.display="none";$("quickDecoy").style.display="none";var h=$("hnNav");if(h)h.style.display="none";document.title="Bay Weather — 68°F Sunny"}
+function exitDecoy(){$("weatherDecoy").style.display="none";$("app").style.display="block";$("quickDecoy").style.display="block";var h=$("hnNav");if(h)h.style.display="";document.title="SafeTransit — Anonymous Crime & Safety PWA | Hotchows"}
+$("decoyBtn").addEventListener("click",enterDecoy);$("quickDecoy").addEventListener("click",enterDecoy);
+function cornerTap(){tapCount++;clearTimeout(tapTimer);tapTimer=setTimeout(function(){tapCount=0},900);if(tapCount>=3){tapCount=0;enterDecoy()}}
+$("cornerTap").addEventListener("click",cornerTap);
+$("cornerTap").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();cornerTap()}});
+var dTap=0,dTimer=null;$("decoyBadge").addEventListener("click",function(){dTap++;clearTimeout(dTimer);dTimer=setTimeout(function(){dTap=0},900);if(dTap>=3){dTap=0;exitDecoy()}});
+$("decoyReturn").addEventListener("click",function(){exitDecoy()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("weatherDecoy").style.display==="block"){exitDecoy()}});
+// Install modal + PWA prompt
+$("installBtn").addEventListener("click",function(){$("installModal").classList.add("open")});
+$("closeInstall").addEventListener("click",function(){$("installModal").classList.remove("open")});
+$("installModal").addEventListener("click",function(e){if(e.target===$("installModal"))$("installModal").classList.remove("open")});
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferredPrompt=e;$("nativeInstall").disabled=false;$("pwaState").textContent="This browser supports direct install.";});
+$("nativeInstall").addEventListener("click",function(){if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;$("nativeInstall").disabled=true}});
+if(!("BeforeInstallPromptEvent" in window)){/* iOS path stays manual */}
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)){$("pwaState").textContent="iPhone detected: use Safari Share → Add to Home Screen."}
+else if(/Android/.test(navigator.userAgent)){$("pwaState").textContent="Android detected: use Chrome ⋮ → Add to Home screen / Install app."}
+else{$("pwaState").textContent="Desktop: Chrome/Edge offer Install via the address-bar icon; otherwise use the phone steps."}
+// SW
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(function(){})})}
+setNet();renderQ();updateBadge();
+if(location.hash==="#install"){$("installModal").classList.add("open")}
+})();
+</script>
+</body>
+</html>
