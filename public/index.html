@@ -46,6 +46,18 @@ label{font-size:13px;color:var(--mut)}
 .status{font-size:13px;border:1px dashed var(--line);border-radius:10px;padding:10px;background:#0d1220}
 .queue-item{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;background:#0e1420;font-size:13px}
 .queue-item b{color:var(--amber2)}
+.queue-toggle{display:inline-flex;align-items:center;gap:8px;margin:8px 0;border:1px solid var(--line);background:#0e1420;color:var(--ink);border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;min-height:44px}
+.queue-toggle .chev{display:inline-block;transition:transform .15s ease}
+.queue-toggle[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.qi-head{display:flex;align-items:center;gap:8px;width:100%;background:transparent;border:0;color:var(--ink);padding:0;cursor:pointer;text-align:left;font:inherit}
+.qi-head .qi-chev{flex:0 0 auto;color:var(--amber2);transition:transform .15s ease}
+.qi-head[aria-expanded="true"] .qi-chev{transform:rotate(90deg)}
+.qi-summary{min-width:0;flex:1}
+.qi-details{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;display:grid;gap:4px}
+.qi-details dl{margin:0;display:grid;gap:4px}
+.qi-details dt{color:var(--mut);font-size:12px}
+.qi-details dd{margin:0;font-size:13px;word-break:break-word}
+.qi-remove{margin-top:6px;border:1px solid var(--bad);background:transparent;color:var(--bad);border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;min-height:44px}
 .tabs{display:flex;gap:8px;margin:12px 0}
 .tab{flex:1;border:1px solid var(--line);background:#0e1420;color:var(--ink);border-radius:999px;padding:10px;cursor:pointer;font-weight:700}
 .tab[aria-selected=true]{border-color:var(--amber);background:#1d1508;color:var(--amber2)}
@@ -179,6 +191,7 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
 
   <section class="card" aria-label="Offline queue">
     <h2>Offline-first queue <span id="qCount">(0)</span></h2>
+    <button class="queue-toggle" id="queueToggle" aria-expanded="true" aria-controls="queue"><span class="chev" aria-hidden="true">▸</span><span id="queueToggleTxt">Hide queue</span></button>
     <p class="muted">Subway dead-zone safe: reports persist in this device (localStorage) and retry automatically when the network returns. Nothing is sent without connectivity.</p>
     <div id="queue"></div>
     <div class="row">
@@ -292,13 +305,34 @@ window.addEventListener("online",setNet);window.addEventListener("offline",setNe
 
 var lastPos=null,lastPhoto=null,lastFile=null,lastStrippedFile=null,deferredPrompt=null,tapCount=0,tapTimer=null;
 function nowISO(){return new Date().toISOString()}
+function fmtLocal(iso){try{var d=new Date(iso);var s=d.toLocaleString('en-US',{month:'2-digit',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});return String(s).replace(/,\s*/,' ')}catch(e){return String(iso)}}
+var queueCollapsedOverride=null,expandedItems={};
+function isQueueCollapsed(n){if(queueCollapsedOverride!==null)return queueCollapsedOverride;return n>3}
+function updateQueueToggle(n){var t=$("queueToggle");if(!t)return;var c=isQueueCollapsed(n);t.setAttribute("aria-expanded",c?"false":"true");var txt=$("queueToggleTxt");if(txt)txt.textContent=c?("Show queue ("+n+")"):"Hide queue"}
+function removeFromQueue(id){var q=loadQ().filter(function(r){return r.id!==id});saveQ(q);try{delete expandedItems[id]}catch(e){}renderQ();$("syncStatus").textContent="Removed "+id+" from this device. Queue: "+q.length+"."}
 function renderQ(){
-  var q=loadQ();$("qCount").textContent="("+q.length+")";
+  var q=loadQ();$("qCount").textContent="("+q.length+")";updateQueueToggle(q.length);
   var box=$("queue");box.innerHTML="";
+  if(isQueueCollapsed(q.length)){box.style.display="none";if(!q.length){box.style.display="";box.innerHTML='<p class="muted">Queue empty. One-tap reports will appear here.</p>'}return}
+  box.style.display="";
   if(!q.length){box.innerHTML='<p class="muted">Queue empty. One-tap reports will appear here.</p>';return}
   q.slice().reverse().forEach(function(r){
-    var d=document.createElement("div");d.className="queue-item";
-    d.innerHTML="<b>"+esc(r.type)+"</b> · "+esc(r.at)+(r.lat?" · "+Number(r.lat).toFixed(5)+","+Number(r.lon).toFixed(5):" · no GPS")+"<br><span class='muted'>"+esc(r.note||"—")+"</span><br><span class='tiny'>id "+esc(r.id)+" · "+(r.synced?"✅ synced (local copy)":"⏳ queued offline-first")+"</span>";
+    var d=document.createElement("div");d.className="queue-item";d.setAttribute("data-id",r.id);
+    var open=!!expandedItems[r.id];
+    var loc=r.lat?("fuzzed "+Number(Math.round(r.lat*100)/100).toFixed(2)+", "+Number(Math.round(r.lon*100)/100).toFixed(2)+" (~0.7 mi)"):"no GPS";
+    var media=r.photo?"Media attached (EXIF-stripped)":"No media";
+    var sync=r.synced?"✅ synced (local copy)":"⏳ queued offline-first";
+    var desc=(r.note&&String(r.note).trim())?r.note:"(no description)";
+    var head=document.createElement("button");head.className="qi-head";head.setAttribute("aria-expanded",open?"true":"false");head.setAttribute("aria-label","Queue item "+r.id+" — tap to expand details");
+    head.innerHTML='<span class="qi-chev" aria-hidden="true">▸</span><span class="qi-summary"><b>'+esc(r.type)+'</b> · <span data-role="qi-time">'+esc(fmtLocal(r.at))+'</span></span>';
+    head.addEventListener("click",function(){if(expandedItems[r.id]){delete expandedItems[r.id]}else{expandedItems[r.id]=true}renderQ()});
+    d.appendChild(head);
+    var det=document.createElement("div");det.className="qi-details";det.hidden=!open;det.setAttribute("data-role","qi-details");
+    det.innerHTML="<dl>"+"<div><dt>Category &amp; ID</dt><dd>"+esc(r.type)+" · "+esc(r.id)+"</dd></div>"+"<div><dt>Description</dt><dd>"+esc(desc)+"</dd></div>"+"<div><dt>Timestamp (local)</dt><dd data-role=\"qi-time-full\">"+esc(fmtLocal(r.at))+"</dd></div>"+"<div><dt>Location</dt><dd>"+esc(loc)+"</dd></div>"+"<div><dt>Media</dt><dd>"+esc(media)+"</dd></div>"+"<div><dt>Sync status</dt><dd>"+esc(sync)+"</dd></div>"+"</dl>";
+    var rm=document.createElement("button");rm.className="qi-remove";rm.setAttribute("data-role","qi-remove");rm.textContent="Remove from queue";
+    rm.addEventListener("click",function(ev){ev.stopPropagation();removeFromQueue(r.id)});
+    det.appendChild(rm);
+    d.appendChild(det);
     box.appendChild(d);
   });
 }
@@ -309,7 +343,7 @@ function enqueue(type){
     lat:lastPos?lastPos.lat:null,lon:lastPos?lastPos.lon:null,acc:lastPos?lastPos.acc:null,
     note:note,photo:!!lastPhoto,synced:false,ua:"SafeTransitPWA/1.0 (no-login)"};
   var q=loadQ();q.push(r);saveQ(q);renderQ();
-  $("syncStatus").textContent="Saved on-device: "+r.id+" ("+type+" @ "+r.at+")";
+  $("syncStatus").textContent="Saved on-device: "+r.id+" ("+type+" @ "+fmtLocal(r.at)+")";
   $("note").value="";
   // Nearby-feed contribution: fuzzed to 2 decimals (~0.7 mi), no note/media/reporter info,
   // held ~10s (aggregation delay) to reduce false alarms before appearing in the feed.
@@ -347,7 +381,7 @@ $("gpsBtn").addEventListener("click",function(){
   $("locStatus").textContent="Location: requesting…";
   navigator.geolocation.getCurrentPosition(function(p){
     lastPos={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};
-    $("locStatus").textContent="Location: "+lastPos.lat.toFixed(5)+", "+lastPos.lon.toFixed(5)+" (±"+Math.round(lastPos.acc)+"m) @ "+nowISO();
+    $("locStatus").textContent="Location: "+lastPos.lat.toFixed(5)+", "+lastPos.lon.toFixed(5)+" (±"+Math.round(lastPos.acc)+"m) @ "+fmtLocal(nowISO());
   },function(e){$("locStatus").textContent="Location unavailable ("+(e&&e.message?e.message:e)+"). Report still saves with timestamp.";},{enableHighAccuracy:true,timeout:9000,maximumAge:60000});
 });
 $("photo").addEventListener("change",function(ev){
@@ -371,6 +405,7 @@ $("photo").addEventListener("change",function(ev){
   img.src=URL.createObjectURL(f);
 });
 $("syncBtn").addEventListener("click",autoSync);
+$("queueToggle").addEventListener("click",function(){var n=loadQ().length;var c=isQueueCollapsed(n);queueCollapsedOverride=!c;renderQ()});
 $("exportBtn").addEventListener("click",function(){
   var blob=new Blob([JSON.stringify(loadQ(),null,2)],{type:"application/json"});
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="safetransit-queue.json";a.click();
