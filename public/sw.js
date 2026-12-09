@@ -1,5 +1,5 @@
-/* SafeTransit Service Worker — offline caching + subway dead-zone queue (cache-first, v13: plain-language saved-reports copy) */
-const CACHE = 'safetransit-v13';
+/* SafeTransit Service Worker — offline caching + subway dead-zone queue (cache-first, v14: F1 offline-cooldown fix) */
+const CACHE = 'safetransit-v14';
 const CORE = [
   './',
   './index.html',

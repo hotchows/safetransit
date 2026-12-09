@@ -336,6 +336,10 @@ function fmtLocal(iso){try{var d=new Date(iso);var s=d.toLocaleString('en-US',{m
 var queueCollapsedOverride=null,expandedItems={};
 function isQueueCollapsed(n){if(queueCollapsedOverride!==null)return queueCollapsedOverride;return n>3}
 function updateQueueToggle(n){var t=$("queueToggle");if(!t)return;var c=isQueueCollapsed(n);t.setAttribute("aria-expanded",c?"false":"true");var txt=$("queueToggleTxt");if(txt)txt.textContent=c?("Show my reports ("+n+")"):("Hide my reports ("+n+")")}
+var syncRetryTimer=null;
+function scheduleSyncRetry(retrySec){try{if(syncRetryTimer)clearTimeout(syncRetryTimer)}catch(e){}var ms=Math.max(0,(Number(retrySec)||0)*1000+1000);syncRetryTimer=setTimeout(function(){syncRetryTimer=null;try{autoSync()}catch(e){}},ms)}
+function feedMarkSuccess(){var st;try{st=JSON.parse(localStorage.getItem(FEEDKEY)||"{}")}catch(e){st={}}
+ var day=new Date().toISOString().slice(0,10);if(!st||st.day!==day)st={day:day,count:0,lastAt:0};st.lastAt=Date.now();st.count=(st.count||0)+1;try{localStorage.setItem(FEEDKEY,JSON.stringify(st))}catch(e){}}
 function updateSavedSummary(q){var s=$("syncStatus");if(!s)return;var sent=q.filter(function(r){return r.synced}).length;var waiting=q.length-sent;if(!q.length){s.textContent="No reports saved on this device yet."}else if(waiting<=0){s.textContent="All "+q.length+" reports sent \u2014 copies kept on this device only."}else{s.textContent=waiting+" waiting to send (will send automatically when online) \u00B7 "+sent+" sent."}}
 function removeFromQueue(id){var q=loadQ().filter(function(r){return r.id!==id});saveQ(q);try{delete expandedItems[id]}catch(e){}renderQ();$("syncStatus").textContent="Removed "+id+" from this device. Queue: "+q.length+"."}
 function renderQ(){
@@ -392,9 +396,10 @@ function enqueue(type){
     $("feedNote").textContent="Your anonymized report joins the nearby feed once a second report corroborates it.";
     var gate=feedGate();
     if(!gate.ok){$("feedNote").textContent=gate.msg}
-    else{feedMark();
+    else{
     try{fetch("./api/report",{method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,
       body:JSON.stringify({id:r.id,category:type,lat:flat,lng:flon,at:r.at})}).then(function(res){return res.json().then(function(j){return{ok:res.ok,j:j}})}).then(function(out){
+      if(out.ok){try{feedMarkSuccess()}catch(e){}}
       if(out.j&&Array.isArray(out.j.results)){var mine=null;out.j.results.forEach(function(x){if(x&&x.id===r.id)mine=x});
         if(mine){var q=loadQ();for(var i=0;i<q.length;i++){if(q[i].id===r.id){if(mine.status==="confirmed")q[i].feedState="confirmed";else if(mine.status==="pending_corroboration")q[i].feedState="pending";q[i].synced=true}}
           saveQ(q);renderQ();
@@ -412,12 +417,15 @@ function autoSync(){
   var pending=q.filter(function(r){return !r.synced});
   if(!pending.length){updateSavedSummary(q);return}
   var gate2=feedGate();
-  if(!gate2.ok){$("syncStatus").textContent=gate2.msg+" ("+pending.length+" queued on-device).";return}
-  feedMark();
+  if(!gate2.ok){
+    if(gate2.retrySec){updateSavedSummary(q);scheduleSyncRetry(gate2.retrySec);return}
+    updateSavedSummary(q);return}
+  try{if(syncRetryTimer)clearTimeout(syncRetryTimer)}catch(e){}syncRetryTimer=null;
   $("syncStatus").textContent="Online — attempting sync of "+pending.length+" queued report(s)…";
   fetch("./api/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reports:pending}),keepalive:true}).then(function(res){
     if(res.status===429){$("syncStatus").textContent="Feed rate limit (429) — too many reports from this area. Kept on-device; try again later.";return null}
     if(!res.ok)throw new Error("HTTP "+res.status);
+    try{feedMarkSuccess()}catch(e){}
     return res.json();
   }).then(function(j){
     if(!j)return;
