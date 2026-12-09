@@ -61,6 +61,8 @@ label{font-size:13px;color:var(--mut)}
 .qi-details dt{color:var(--mut);font-size:12px}
 .qi-details dd{margin:0;font-size:13px;word-break:break-word}
 .qi-remove{margin-top:6px;border:1px solid var(--bad);background:transparent;color:var(--bad);border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;min-height:44px}
+.clear-btn{margin-top:6px;border:1px solid var(--line);background:#0e1420;color:var(--mut);border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;min-height:44px}
+.hp{position:absolute;left:-9999px;top:auto;width:1px;height:1px;opacity:0}
 .tabs{display:flex;gap:8px;margin:12px 0}
 .tab{flex:1;border:1px solid var(--line);background:#0e1420;color:var(--ink);border-radius:999px;padding:10px;cursor:pointer;font-weight:700}
 .tab[aria-selected=true]{border-color:var(--amber);background:#1d1508;color:var(--amber2)}
@@ -189,6 +191,7 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
     <h2>Report details (optional)</h2>
     <label for="note">What happened? (no names required)</label>
     <textarea id="note" rows="3" placeholder="e.g. Northbound platform, near stairwell. No names."></textarea>
+    <input type="text" id="st_hp" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
     <div class="chips" id="phraseChips" aria-label="Quick phrases — tap to add"></div>
     <div class="row" style="margin-top:8px">
       <button class="btn ghost" id="gpsBtn">📍 Attach GPS</button>
@@ -321,7 +324,7 @@ function saveQ(q){try{localStorage.setItem(QKEY,JSON.stringify(q))}catch(e){}}
 function setNet(){var on=navigator.onLine;$("netPill").classList.toggle("off",!on);$("netTxt").textContent=on?"Online":"Offline — queuing";if(on){autoSync()}}
 window.addEventListener("online",setNet);window.addEventListener("offline",setNet);
 
-var lastPos=null,lastPhoto=null,lastFile=null,lastStrippedFile=null,deferredPrompt=null,tapCount=0,tapTimer=null;
+var lastPos=null,lastPhoto=null,lastFile=null,lastStrippedFile=null,deferredPrompt=null,tapCount=0,tapTimer=null,pageLoadAt=Date.now(),liveActive=false;
 function nowISO(){return new Date().toISOString()}
 function fmtLocal(iso){try{var d=new Date(iso);var s=d.toLocaleString('en-US',{month:'2-digit',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});return String(s).replace(/,\s*/,' ')}catch(e){return String(iso)}}
 var queueCollapsedOverride=null,expandedItems={};
@@ -339,7 +342,7 @@ function renderQ(){
     var open=!!expandedItems[r.id];
     var loc=r.lat?("fuzzed "+Number(Math.round(r.lat*100)/100).toFixed(2)+", "+Number(Math.round(r.lon*100)/100).toFixed(2)+" (~0.7 mi)"):"no GPS";
     var media=r.photo?"Media attached (EXIF-stripped)":"No media";
-    var sync=r.synced?"✅ synced (local copy)":"⏳ queued offline-first";
+    var sync=r.feedState==="confirmed"?"✅ Confirmed (2+ reports)":r.feedState==="pending"?"⏳ Synced — awaiting corroboration":r.synced?"✅ synced (local copy)":"⏳ queued offline-first";
     var desc=(r.note&&String(r.note).trim())?r.note:"(no description)";
     var head=document.createElement("button");head.className="qi-head";head.setAttribute("aria-expanded",open?"true":"false");head.setAttribute("aria-label","Queue item "+r.id+" — tap to expand details");
     head.innerHTML='<span class="qi-chev" aria-hidden="true">▸</span><span class="qi-summary"><b>'+esc(r.type)+'</b> · <span data-role="qi-time">'+esc(fmtLocal(r.at))+'</span></span>';
@@ -355,7 +358,18 @@ function renderQ(){
   });
 }
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var FEEDKEY="[safetransit]feed-throttle.v1",FEED_COOLDOWN_MS=120000,FEED_DAILY_MAX=5;
+function feedGate(){var now=Date.now(),st;try{st=JSON.parse(localStorage.getItem(FEEDKEY)||"{}")}catch(e){st={}}
+ var day=new Date().toISOString().slice(0,10);if(st.day!==day)st={day:day,count:0,lastAt:0};
+ if((st.count||0)>=FEED_DAILY_MAX)return{ok:false,msg:"Daily feed share limit reached (5/24h) — report saved on-device only."};
+ var wait=Math.ceil((FEED_COOLDOWN_MS-(now-(st.lastAt||0)))/1000);
+ if(wait>0)return{ok:false,retrySec:wait,msg:"Feed cooling down — next share in "+wait+"s. Report saved on-device."};
+ return{ok:true,st:st}}
+function feedMark(){var g=feedGate(),st=g.st||{};var day=new Date().toISOString().slice(0,10);if(st.day!==day)st={day:day,count:0,lastAt:0};st.lastAt=Date.now();st.count=(st.count||0)+1;try{localStorage.setItem(FEEDKEY,JSON.stringify(st))}catch(e){}}
+function isBotSubmit(){try{var hp=$("st_hp");if(hp&&hp.value)return"honeypot"}catch(e){}if(Date.now()-pageLoadAt<1500)return"too-fast";return null}
+function applyFeedResults(j){if(!j||!Array.isArray(j.results))return false;var q=loadQ(),changed=false;j.results.forEach(function(res){if(!res||!res.id)return;for(var i=0;i<q.length;i++){if(q[i].id===res.id){if(res.status==="confirmed")q[i].feedState="confirmed";else if(res.status==="pending_corroboration")q[i].feedState="pending";q[i].synced=true;changed=true}}});if(changed){saveQ(q);renderQ()}return changed}
 function enqueue(type){
+  var bot=isBotSubmit();
   var note=$("note").value.trim();
   var r={id:"ST-"+Date.now().toString(36).toUpperCase(),type:type,at:nowISO(),
     lat:lastPos?lastPos.lat:null,lon:lastPos?lastPos.lon:null,acc:lastPos?lastPos.acc:null,
@@ -363,7 +377,8 @@ function enqueue(type){
   var q=loadQ();q.push(r);saveQ(q);renderQ();
   $("syncStatus").textContent="Saved on-device: "+r.id+" ("+type+" @ "+fmtLocal(r.at)+")";
   $("note").value="";
-  // Nearby-feed contribution: fuzzed to 2 decimals (~0.7 mi), no note/media/reporter info,
+  if(bot){$("syncStatus").textContent="Saved on-device only (automated-submission filter). Nothing shared.";$("feedNote").textContent="This submission was held on-device by the spam filter.";return}
+  // Nearby-feed contribution: fuzzed to 2 decimals (~0.7 mi), no note/media/reporter info.
   // held ~10s (aggregation delay) to reduce false alarms before appearing in the feed.
   try{
     var flat=lastPos?Math.round(lastPos.lat*100)/100:null,flon=lastPos?Math.round(lastPos.lon*100)/100:null;
@@ -371,8 +386,17 @@ function enqueue(type){
     var ff=loadFeed();ff.push(feedItem);saveFeed(ff);
     $("feedNote").textContent="Your anonymized report joins the nearby feed after a ~10s aggregation delay to reduce false alarms.";
     setTimeout(function(){renderAlerts();updateBadge()},10500);
+    var gate=feedGate();
+    if(!gate.ok){$("feedNote").textContent=gate.msg}
+    else{feedMark();
     try{fetch("./api/report",{method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,
-      body:JSON.stringify({category:type,lat:flat,lng:flon,at:r.at})}).catch(function(){})}catch(e){}
+      body:JSON.stringify({id:r.id,category:type,lat:flat,lng:flon,at:r.at})}).then(function(res){return res.json().then(function(j){return{ok:res.ok,j:j}})}).then(function(out){
+      if(out.j&&Array.isArray(out.j.results)){var mine=null;out.j.results.forEach(function(x){if(x&&x.id===r.id)mine=x});
+        if(mine){var q=loadQ();for(var i=0;i<q.length;i++){if(q[i].id===r.id){if(mine.status==="confirmed")q[i].feedState="confirmed";else if(mine.status==="pending_corroboration")q[i].feedState="pending";q[i].synced=true}}
+          saveQ(q);renderQ();
+          $("feedNote").textContent=mine.status==="confirmed"?"Shared — confirmed by a second report (2+ reports).":"Shared — awaiting corroboration (1 of 2 reports)."}}
+      else if(out.ok){$("feedNote").textContent="Shared with the anonymous feed."}
+    }).catch(function(){})}catch(e){}}
   }catch(e){}
   autoSync();
 }
@@ -383,10 +407,18 @@ function autoSync(){
   // Attempt optional same-origin endpoint if a future server route exists; keep local copy either way.
   var pending=q.filter(function(r){return !r.synced});
   if(!pending.length){$("syncStatus").textContent="All reports already synced (local copies).";return}
+  var gate2=feedGate();
+  if(!gate2.ok){$("syncStatus").textContent=gate2.msg+" ("+pending.length+" queued on-device).";return}
+  feedMark();
   $("syncStatus").textContent="Online — attempting sync of "+pending.length+" queued report(s)…";
   fetch("./api/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reports:pending}),keepalive:true}).then(function(res){
+    if(res.status===429){$("syncStatus").textContent="Feed rate limit (429) — too many reports from this area. Kept on-device; try again later.";return null}
     if(!res.ok)throw new Error("HTTP "+res.status);
-    var qq=loadQ().map(function(r){r.synced=true;return r});saveQ(qq);renderQ();
+    return res.json();
+  }).then(function(j){
+    if(!j)return;
+    if(j&&Array.isArray(j.results)){applyFeedResults(j)}
+    else{var qq=loadQ().map(function(r){r.synced=true;return r});saveQ(qq);renderQ()}
     $("syncStatus").textContent="Sync acknowledged by server ("+pending.length+"). Local copies retained.";
   }).catch(function(){
     $("syncStatus").textContent="No report server configured — reports stay encrypted-on-device ("+pending.length+" queued). Export JSON to share manually.";
@@ -514,8 +546,11 @@ function renderAlerts(){
  if(!items.length){list.innerHTML='<p class="muted">No incidents in the last 24h within '+rad+' mile(s).</p>';return}
  items.forEach(function(x){
   if(Date.now()-new Date(x.i.at).getTime()>24*3600000)return;
-  var d=document.createElement("div");d.className="alert-item";
-  d.innerHTML="<b>"+esc(x.i.category)+"</b> · "+(x.d==null?"distance unknown — enable location":("~"+x.d.toFixed(1)+" mi · "+esc(x.i.area)))+"<br><span class='tiny'>"+esc(timeAgo(x.i.at))+"</span>";
+  var d=document.createElement("div");d.className="alert-item";d.setAttribute("data-incident",x.i.id||"");
+  var confirmed=x.i.confirmed===true;
+  var label=liveActive?(confirmed?"Confirmed (2+ reports)":"Live feed report"):esc(x.i.category);
+  d.innerHTML="<b>"+label+"</b>"+(liveActive&&confirmed?" · "+esc(x.i.category):"")+" · "+(x.d==null?"distance unknown — enable location":("~"+x.d.toFixed(1)+" mi · "+esc(x.i.area)))+"<br><span class='tiny'>"+esc(timeAgo(x.i.at))+"</span>";
+  if(liveActive&&x.i.id){var cb=document.createElement("button");cb.className="clear-btn";cb.textContent="Not happening / All-clear";cb.setAttribute("aria-label","Report all-clear for "+x.i.id);cb.addEventListener("click",function(){cb.disabled=true;fetch("./api/alerts/clear",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:x.i.id})}).then(function(res){return res.json().then(function(j){return{ok:res.ok,j:j}})}).then(function(out){if(out.ok&&out.j&&out.j.hidden){$("feedNote").textContent="All-clear accepted — incident removed from the feed. Thank you."}else if(out.ok){$("feedNote").textContent="Clear signal recorded ("+(out.j.clears||1)+"/2) — one more community signal removes it."}else{$("feedNote").textContent="Could not record the clear signal."}tryLiveAlerts()}).catch(function(){$("feedNote").textContent="Could not reach the feed — clear signal not recorded.";cb.disabled=false})});d.appendChild(cb)}
   list.appendChild(d);
  });
 }
@@ -526,8 +561,9 @@ function tryLiveAlerts(){
   if(!res.ok)throw new Error("HTTP "+res.status);
   return res.json();
  }).then(function(j){
-  if(j&&Array.isArray(j.alerts)&&j.alerts.length){saveFeed(j.alerts);$("feedSource").textContent="Live feed — active incidents, last 24h.";renderAlerts();updateBadge()}
- }).catch(function(){/* demo fallback stays; fetch failure is expected with no backend */});
+  if(j&&Array.isArray(j.alerts)&&j.alerts.length){saveFeed(j.alerts);liveActive=true;$("feedSource").textContent="Live feed — corroborated community reports, last 24h.";renderAlerts();updateBadge()}
+  else if(j&&Array.isArray(j.alerts)&&liveActive){saveFeed([]);$("feedSource").textContent="Live feed — no active corroborated incidents in range.";renderAlerts();updateBadge()}
+ }).catch(function(){liveActive=false;/* demo fallback stays; fetch failure is expected with no backend */});
 }
 $("hnBell").addEventListener("click",function(){$("alertModal").classList.add("open");renderAlerts();updateBadge()});
 $("alertClose").addEventListener("click",function(){$("alertModal").classList.remove("open")});
