@@ -1,5 +1,5 @@
-/* SafeTransit Service Worker — offline caching + subway dead-zone queue (cache-first, v15: mission copy + Privacy & Terms gate) */
-const CACHE = 'safetransit-v15';
+/* SafeTransit Service Worker — offline caching + subway dead-zone queue (cache-first, v16: remove-photo + start-over + reload) */
+const CACHE = 'safetransit-v16';
 const CORE = [
   './',
   './index.html',
