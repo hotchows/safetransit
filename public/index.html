@@ -90,10 +90,15 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin:22px 0}
 .hn-burger{display:none;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 10px;font-size:16px;cursor:pointer}
 .hn-bell{position:relative;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 10px;font-size:16px;cursor:pointer}
 .hn-bell-badge{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;border-radius:999px;background:var(--bad);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.hn-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:opacity .18s ease;z-index:54}
+body.nav-open .hn-backdrop{opacity:1;visibility:visible}
+body.nav-open{overflow:hidden}
+.hn-close{display:none;border:1px solid var(--line);background:#0e1420;color:var(--ink);border-radius:8px;padding:8px 12px;font-size:16px;font-weight:800;cursor:pointer;min-height:44px}
+.hn-drawer-head{display:none;align-items:center;justify-content:space-between;padding:12px 12px 4px;color:var(--amber);font-weight:800;letter-spacing:.06em;font-size:13px}
 .alert-item{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;background:#0e1420;font-size:13px}
 .alert-item b{color:var(--amber2)}
-@media(max-width:640px){.hn-nav .hn-links{display:none;flex-direction:column;align-items:stretch;width:100%;order:3}.hn-nav.open .hn-links{display:flex}.hn-nav.open .hn-links a,.hn-nav.open .hn-links button.hn-link{text-align:left;padding:10px 4px;border-top:1px solid var(--line)}.hn-burger{display:block}}
-@media(max-width:420px){.hn-inner{padding:8px 10px;gap:8px}}
+@media(max-width:640px){.hn-burger{display:block}.hn-nav .hn-links{position:fixed;top:0;left:0;bottom:0;width:min(300px,84vw);max-width:84vw;background:#0d1220;border-right:1px solid var(--line);z-index:56;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0 0 16px;overflow-y:auto;transform:translateX(-102%);transition:transform .2s ease;box-shadow:8px 0 32px rgba(0,0,0,.5)}.hn-nav.open .hn-links{transform:translateX(0)}.hn-nav .hn-links a,.hn-nav .hn-links button.hn-link{text-align:left;padding:12px 16px;border-top:1px solid var(--line);min-height:44px;display:block}.hn-drawer-head{display:flex}.hn-close{display:block}}
+@media(max-width:420px){.hn-inner{padding:8px 8px;gap:6px;flex-wrap:nowrap;min-width:0}.hn-nav .hn-logo{font-size:12px;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.hn-burger{flex:0 0 auto;padding:6px 8px;font-size:15px}.hn-nav .hn-actions{flex:0 0 auto;gap:6px;margin-left:auto}.hn-bell{padding:6px 8px;font-size:14px}.hn-nav select.hn-lang{font-size:11px;padding:5px 4px;max-width:54px}.hn-nav .hn-pos{padding:6px 8px;font-size:11px;white-space:nowrap}}
 canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line);display:none;margin-top:8px}
 </style>
 </head>
@@ -101,8 +106,9 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
 <nav class="hn-nav sticky" id="hnNav" aria-label="Hotchows site navigation">
   <div class="hn-inner">
     <a class="hn-logo" href="https://hotchows.com/">🍜 HOTCHOWS</a>
-    <button class="hn-burger" id="hnBurger" aria-label="Menu" aria-expanded="false">☰</button>
-    <div class="hn-links" id="hnLinks">
+    <button class="hn-burger" id="hnBurger" aria-label="Open menu" aria-expanded="false" aria-controls="hnLinks">☰</button>
+    <div class="hn-links" id="hnLinks" role="dialog" aria-label="Site menu">
+      <div class="hn-drawer-head"><span>🍜 MENU</span><button class="hn-close" id="hnClose" type="button" aria-label="Close menu">✕</button></div>
       <a href="https://hotchows.com/#products">Products</a>
       <a href="https://hotchows.com/#pricing">Pricing</a>
       <a href="https://hotchows.com/#compare">Why Hotchows</a>
@@ -122,6 +128,7 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
       <a class="hn-pos" href="https://pos.hotchows.com">POS Login ↗</a>
     </div>
   </div>
+  <div class="hn-backdrop" id="hnBackdrop" hidden></div>
 </nav>
 <a class="skip" href="#main">Skip to reporting</a>
 
@@ -499,8 +506,14 @@ $("alertLocBtn").addEventListener("click",function(){
   tryLiveAlerts();renderAlerts();updateBadge();
  },function(e){$("feedNote").textContent="Location unavailable ("+(e&&e.message?e.message:e)+"). Showing demo feed without distances.";},{enableHighAccuracy:false,timeout:9000,maximumAge:600000});
 });
-// Top sticky Hotchows nav wiring
-$("hnBurger").addEventListener("click",function(){var n=$("hnNav");var open=n.classList.toggle("open");$("hnBurger").setAttribute("aria-expanded",open?"true":"false")});
+// Top sticky Hotchows nav wiring — fixed slide-in drawer + backdrop + scroll lock
+function openHnNav(){var n=$("hnNav");n.classList.add("open");document.body.classList.add("nav-open");$("hnBurger").setAttribute("aria-expanded","true");$("hnBurger").setAttribute("aria-label","Close menu");var b=$("hnBackdrop");if(b){b.hidden=false}}
+function closeHnNav(){var n=$("hnNav");if(!n.classList.contains("open")&&!document.body.classList.contains("nav-open"))return;n.classList.remove("open");document.body.classList.remove("nav-open");$("hnBurger").setAttribute("aria-expanded","false");$("hnBurger").setAttribute("aria-label","Open menu");var b=$("hnBackdrop");if(b){b.hidden=true}}
+function isHnNavOpen(){return $("hnNav").classList.contains("open")}
+$("hnBurger").addEventListener("click",function(){if(isHnNavOpen()){closeHnNav()}else{openHnNav()}});
+$("hnClose").addEventListener("click",function(){closeHnNav()});
+$("hnBackdrop").addEventListener("click",function(){closeHnNav()});
+$("hnLinks").addEventListener("click",function(e){var t=e.target&&(e.target.closest?e.target.closest("a,button"):null);if(t){closeHnNav()}});
 $("navHide").addEventListener("click",function(){enterDecoy()});
 $("navHelp").addEventListener("click",function(){$("tabHelp").click();setTimeout(function(){var p=$("helpPanel");if(p&&p.scrollIntoView)p.scrollIntoView({behavior:"smooth"})},50)});
 // Tabs
@@ -515,7 +528,7 @@ $("cornerTap").addEventListener("click",cornerTap);
 $("cornerTap").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();cornerTap()}});
 var dTap=0,dTimer=null;$("decoyBadge").addEventListener("click",function(){dTap++;clearTimeout(dTimer);dTimer=setTimeout(function(){dTap=0},900);if(dTap>=3){dTap=0;exitDecoy()}});
 $("decoyReturn").addEventListener("click",function(){exitDecoy()});
-document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("weatherDecoy").style.display==="block"){exitDecoy()}});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("weatherDecoy").style.display==="block"){exitDecoy()}if(e.key==="Escape"&&isHnNavOpen()){closeHnNav()}});
 // Install modal + PWA prompt
 $("installBtn").addEventListener("click",function(){$("installModal").classList.add("open")});
 $("closeInstall").addEventListener("click",function(){$("installModal").classList.remove("open")});
