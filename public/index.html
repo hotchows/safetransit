@@ -183,6 +183,9 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
     </div>
     <button class="submit-cta" id="submitReport" aria-label="Submit report">Submit Report</button>
     <div class="row" style="margin-top:10px">
+      <button class="btn ghost" id="startOver">↺ Start over</button>
+    </div>
+    <div class="row" style="margin-top:10px">
       <button class="btn" id="decoyBtn">🌤️ Weather Decoy Mode</button>
       <button class="btn secondary" id="installBtn">📲 Save as App</button>
     </div>
@@ -201,6 +204,7 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
       <label class="btn ghost" for="cameraPhoto" style="cursor:pointer">📸 Take photo</label>
       <input type="file" id="photo" accept="image/*,video/*" hidden>
       <input type="file" id="cameraPhoto" accept="image/*" capture="environment" hidden>
+      <button class="btn ghost" id="removePhoto" hidden>✕ Remove photo</button>
     </div>
     <div class="row" id="ocrRow" hidden style="margin-top:8px">
       <button class="btn secondary" id="ocrBtn">🔤 Read text from photo (on-device)</button>
@@ -258,7 +262,7 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
     <p class="muted">No login. No accounts. No IP logging by this app (there is no report server to log you — the queue lives on your device until <em>you</em> choose to share/export it). Photos are canvas re-encoded so EXIF/GPS tags are stripped. Photo text is read on your device only. The optional server photo description is strictly opt-in: tapping it sends the EXIF-stripped photo to the Hotchows server for a one-sentence description that is neither stored nor logged. Nothing else ever leaves your device. Wiping the device queue deletes everything.</p>
   </section>
 
-  <footer>In honor of <b>Jacky Liang</b> and all victims of violent crime — everyone taking part in safety for themselves and each other. · <a href="/apps/">← The Apps &amp; Tools Shelf</a> · <a href="#" id="termsLink">Privacy &amp; Terms</a></footer>
+  <footer>In honor of <b>Jacky Liang</b> and all victims of violent crime — everyone taking part in safety for themselves and each other. · <a href="/apps/">← The Apps &amp; Tools Shelf</a> · <a href="#" id="termsLink">Privacy &amp; Terms</a> · <a href="#" id="reloadLink">Reload app</a></footer>
 </main>
 </div>
 
@@ -365,6 +369,18 @@ function saveQ(q){try{localStorage.setItem(QKEY,JSON.stringify(q))}catch(e){}}
 var TERMSKEY="safetransit_terms_v1";
 function termsAccepted(){try{return !!localStorage.getItem(TERMSKEY)}catch(e){return false}}
 function openTerms(gate){$("termsModal").classList.add("open");var c=$("termsClose");if(c)c.style.display=(gate&&!termsAccepted())?"none":""}
+function stripAutoBlocks(){var ta=$("note");if(!ta)return;var v=String(ta.value==null?"":ta.value);var out=v;[[OCR_PREFIX],[DESCRIBE_PREFIX]].forEach(function(pair){var pfx=pair[0];if(!pfx)return;var lines=out.split("\n");var kept=[];for(var i=0;i<lines.length;i++){if(lines[i].indexOf(pfx)!==0)kept.push(lines[i])}out=kept.join("\n")});out=out.replace(/\n{3,}/g,"\n\n");if(!out.trim())out="";ta.value=out}
+function removePhoto(){
+  try{$("photo").value=""}catch(e){}try{$("cameraPhoto").value=""}catch(e){}
+  lastFile=null;lastStrippedFile=null;lastPhoto=null;lastOcrInsert=null;
+  try{var c=$("imgPreview");var cx=c.getContext("2d");cx.clearRect(0,0,c.width,c.height);c.style.display="none"}catch(e){try{$("imgPreview").style.display="none"}catch(e2){}}
+  try{stripAutoBlocks()}catch(e){}
+  var ocrR=$("ocrRow");if(ocrR)ocrR.hidden=true;
+  var oC=$("ocrClear");if(oC)oC.hidden=true;try{ocrStatus("")}catch(e){}
+  var dR=$("describeRow");if(dR)dR.hidden=true;var dN=$("describeNote");if(dN)dN.hidden=true;try{describeStatus("")}catch(e){}
+  $("photoNote").textContent="Photos are re-drawn on-device (canvas) so GPS/EXIF metadata is removed before queueing.";
+  var rp=$("removePhoto");if(rp)rp.hidden=true;
+}
 function setNet(){var on=navigator.onLine;$("netPill").classList.toggle("off",!on);$("netTxt").textContent=on?"Online":"Offline — queuing";if(on){autoSync()}}
 window.addEventListener("online",setNet);window.addEventListener("offline",setNet);
 
@@ -506,6 +522,7 @@ function handlePhotoFile(f){
     $("imgPreview").style.display="none";lastPhoto=null;
     $("photoNote").textContent="Video attached ("+f.name+"). Note: video container metadata cannot be fully stripped on-device — sharing attaches it only after your explicit confirm, without GPS.";
     return;
+    var rp0=$("removePhoto");if(rp0)rp0.hidden=false;
   }
   var img=new Image();
   img.onload=function(){
@@ -520,6 +537,7 @@ function handlePhotoFile(f){
   var descRow=$("describeRow");if(descRow)descRow.hidden=false;
   var descNote=$("describeNote");if(descNote)descNote.hidden=false;
   describeStatus("");
+  var rp1=$("removePhoto");if(rp1)rp1.hidden=false;
   };
   img.src=URL.createObjectURL(f);
 }
@@ -557,7 +575,7 @@ $("exportBtn").addEventListener("click",function(){
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="safetransit-queue.json";a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
 });
-$("wipeBtn").addEventListener("click",function(){if(confirm("Delete ALL queued reports on this device?")){localStorage.removeItem(QKEY);lastPhoto=null;lastOcrInsert=null;var ocrR=$("ocrRow");if(ocrR)ocrR.hidden=true;ocrStatus("");var dR=$("describeRow");if(dR)dR.hidden=true;var dN=$("describeNote");if(dN)dN.hidden=true;describeStatus("");$("imgPreview").style.display="none";renderQ();$("syncStatus").textContent="Device queue wiped."}});
+$("wipeBtn").addEventListener("click",function(){if(confirm("Delete ALL queued reports on this device?")){localStorage.removeItem(QKEY);lastPhoto=null;lastOcrInsert=null;lastFile=null;lastStrippedFile=null;try{$("photo").value=""}catch(e){}try{$("cameraPhoto").value=""}catch(e){}var wRp=$("removePhoto");if(wRp)wRp.hidden=true;var ocrR=$("ocrRow");if(ocrR)ocrR.hidden=true;ocrStatus("");var dR=$("describeRow");if(dR)dR.hidden=true;var dN=$("describeNote");if(dN)dN.hidden=true;describeStatus("");$("imgPreview").style.display="none";renderQ();$("syncStatus").textContent="Device queue wiped."}});
 // Victim-help live ZIP/city filter
 $("helpSearch").addEventListener("input",function(){
   var q=$("helpSearch").value.trim().toLowerCase();
@@ -685,6 +703,9 @@ if("serviceWorker" in navigator){window.addEventListener("load",function(){navig
 $("termsAgree").addEventListener("click",function(){try{localStorage.setItem(TERMSKEY,"agreed")}catch(e){}$("termsModal").classList.remove("open")});
 $("termsClose").addEventListener("click",function(){$("termsModal").classList.remove("open")});
 $("termsLink").addEventListener("click",function(e){if(e)e.preventDefault();openTerms(!termsAccepted())});
+$("removePhoto").addEventListener("click",function(){removePhoto()});
+$("startOver").addEventListener("click",function(){try{$("reportType").value="Other"}catch(e){}try{renderChips()}catch(e){}$("note").value="";lastPos=null;$("locStatus").textContent="Location: not attached yet.";removePhoto();});
+$("reloadLink").addEventListener("click",function(e){if(e)e.preventDefault();window.location.reload()});
 setNet();renderQ();renderChips();updateBadge();
 if(!termsAccepted()){openTerms(true)}
 if(location.hash==="#install"){$("installModal").classList.add("open")}
