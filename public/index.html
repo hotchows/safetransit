@@ -81,6 +81,7 @@ label{font-size:13px;color:var(--mut)}
 .modal.open{display:grid}
 .sheet{background:var(--panel2);border:1px solid var(--line);border-radius:16px;max-width:520px;width:100%;padding:18px;max-height:86vh;overflow:auto}
 .sheet ol{padding-left:20px}.sheet li{margin:8px 0}
+.sheet h3{font-size:14px;color:var(--amber2);margin:1.1em 0 .3em}.sheet h3:first-of-type{margin-top:.6em}
 footer{color:var(--mut);font-size:12px;text-align:center;margin:22px 0}
 .skip{position:absolute;left:-9999px}
 .hn-nav{position:sticky;top:0;z-index:50;background:#0b0e14;border-bottom:1px solid #4a3823;padding-top:env(safe-area-inset-top,0px)}
@@ -156,7 +157,7 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
 <div id="app">
 <header class="topbar">
   <div class="brandmark" id="cornerTap" title="SafeTransit (tap 3x for decoy)" aria-label="SafeTransit logo — tap three times for discreet mode" role="button" tabindex="0">🛡️</div>
-  <div class="brandtxt"><b>SAFETRANSIT</b><small>Anonymous · Offline-first · In honor of Jacky Liang</small></div>
+  <div class="brandtxt"><b>SAFETRANSIT</b><small>Built in honor of Jacky Liang and all victims of violent crime, so everyone can take part in looking out for themselves and their community.</small></div>
   <div class="pill" id="netPill"><span class="dot"></span><span id="netTxt">Online</span></div>
 </header>
 
@@ -257,7 +258,7 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
     <p class="muted">No login. No accounts. No IP logging by this app (there is no report server to log you — the queue lives on your device until <em>you</em> choose to share/export it). Photos are canvas re-encoded so EXIF/GPS tags are stripped. Photo text is read on your device only. The optional server photo description is strictly opt-in: tapping it sends the EXIF-stripped photo to the Hotchows server for a one-sentence description that is neither stored nor logged. Nothing else ever leaves your device. Wiping the device queue deletes everything.</p>
   </section>
 
-  <footer>In honor of <b>Jacky Liang</b> — may every rider get home safe. · <a href="/apps/">← The Apps &amp; Tools Shelf</a></footer>
+  <footer>In honor of <b>Jacky Liang</b> and all victims of violent crime — everyone taking part in safety for themselves and each other. · <a href="/apps/">← The Apps &amp; Tools Shelf</a> · <a href="#" id="termsLink">Privacy &amp; Terms</a></footer>
 </main>
 </div>
 
@@ -271,6 +272,40 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
     <div class="row">
       <button class="btn" id="shareConfirm">Continue &amp; Share</button>
       <button class="btn ghost" id="shareCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="termsModal" role="dialog" aria-modal="true" aria-label="Privacy Policy and Terms of Use">
+  <div class="sheet">
+    <h2 style="margin:.2em 0">🔒 Privacy Policy &amp; Terms of Use</h2>
+    <p class="tiny">Effective: December 9, 2026</p>
+    <p class="muted">Please read this before using SafeTransit. Tapping &ldquo;I Agree &amp; Continue&rdquo; means you accept everything below. Your agreement is stored on this device only.</p>
+    <h3>1. Not 911</h3>
+    <p>SafeTransit is a community awareness tool, not an emergency service. If you are in danger right now, call 911 first. Reports made here do not dispatch police, fire, or medical help.</p>
+    <h3>2. Use at your own risk &mdash; as-is, no liability</h3>
+    <p>SafeTransit is provided as-is, with no warranties of any kind. To the fullest extent allowed by law, Hotchows and the people who build and run SafeTransit are not liable for any harm, loss, or damage connected with using or relying on this app or its reports.</p>
+    <h3>3. Unverified community reports</h3>
+    <p>Feed reports come from anonymous community members and are unverified. A report appears in Nearby Incidents only after a second nearby report corroborates it, and even corroborated reports can be mistaken, incomplete, or out of date. Always use your own judgment and official sources.</p>
+    <h3>4. No accounts, no IP logging by this app</h3>
+    <p>There are no accounts, no logins, and no profiles. This app keeps no server-side report database that could log your IP &mdash; your queue lives on your device until you choose to share or export it. (Your carrier or ISP still routes your traffic normally.)</p>
+    <h3>5. What leaves your device</h3>
+    <p>Only two things ever leave your phone: (a) an anonymized feed contribution &mdash; category, fuzzed coordinates, and timestamp only, never your notes, photos, or identity; and (b) if you tap it, one EXIF-stripped photo sent for an opt-in server description. Nothing else is uploaded, ever.</p>
+    <h3>6. Photos are stripped on-device</h3>
+    <p>Photos you attach are re-drawn on your device (canvas re-encode) so GPS/EXIF metadata is removed before queueing or sharing. Only the stripped copy is ever used &mdash; the original never leaves your photo library through this app.</p>
+    <h3>7. Fuzzed coordinates, 24-hour expiry</h3>
+    <p>Locations are rounded to 2 decimals (about 0.7 miles &mdash; never exact) and requested only while the app is open. Feed incidents expire after 24 hours. Your exact location is never sent to the feed.</p>
+    <h3>8. Opt-in, in-memory photo description</h3>
+    <p>Tapping &ldquo;Describe photo&rdquo; sends the EXIF-stripped photo to the Hotchows server for a one-sentence description. It is processed in memory only &mdash; not stored and not logged &mdash; and the description comes back as an editable draft you can change or delete.</p>
+    <h3>9. Acceptable use &amp; anti-abuse</h3>
+    <p>Do not file false reports, harass anyone, or spam the feed. Automated-submission filters hold suspicious reports on-device, sharing is rate-limited (5 per day, with a short cooldown between shares), and the community can clear resolved incidents with all-clear signals.</p>
+    <h3>10. Age 13+</h3>
+    <p>SafeTransit is only for people aged 13 and older. If you are under 13, please do not use this app.</p>
+    <h3>11. Changes</h3>
+    <p>If these terms change, the updated version will appear here with a new effective date, and you will be asked to agree again on your next visit.</p>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="termsAgree">I Agree &amp; Continue</button>
+      <button class="btn ghost" id="termsClose">Close</button>
     </div>
   </div>
 </div>
@@ -327,6 +362,9 @@ var QKEY="[safetransit]queue.v1";
 var $=function(id){return document.getElementById(id)};
 function loadQ(){try{return JSON.parse(localStorage.getItem(QKEY)||"[]")}catch(e){return[]}}
 function saveQ(q){try{localStorage.setItem(QKEY,JSON.stringify(q))}catch(e){}}
+var TERMSKEY="safetransit_terms_v1";
+function termsAccepted(){try{return !!localStorage.getItem(TERMSKEY)}catch(e){return false}}
+function openTerms(gate){$("termsModal").classList.add("open");var c=$("termsClose");if(c)c.style.display=(gate&&!termsAccepted())?"none":""}
 function setNet(){var on=navigator.onLine;$("netPill").classList.toggle("off",!on);$("netTxt").textContent=on?"Online":"Offline — queuing";if(on){autoSync()}}
 window.addEventListener("online",setNet);window.addEventListener("offline",setNet);
 
@@ -380,6 +418,7 @@ function feedMark(){var g=feedGate(),st=g.st||{};var day=new Date().toISOString(
 function isBotSubmit(){try{var hp=$("st_hp");if(hp&&hp.value)return"honeypot"}catch(e){}if(Date.now()-pageLoadAt<1500)return"too-fast";return null}
 function applyFeedResults(j){if(!j||!Array.isArray(j.results))return false;var q=loadQ(),changed=false;j.results.forEach(function(res){if(!res||!res.id)return;for(var i=0;i<q.length;i++){if(q[i].id===res.id){if(res.status==="confirmed")q[i].feedState="confirmed";else if(res.status==="pending_corroboration")q[i].feedState="pending";q[i].synced=true;changed=true}}});if(changed){saveQ(q);renderQ()}return changed}
 function enqueue(type){
+  if(!termsAccepted()){openTerms(true);return}
   var bot=isBotSubmit();
   var note=$("note").value.trim();
   var r={id:"ST-"+Date.now().toString(36).toUpperCase(),type:type,at:nowISO(),
@@ -594,7 +633,7 @@ function tryLiveAlerts(){
   else{throw new Error("bad feed payload")}
  }).catch(function(){liveActive=false;feedError=true;$("feedSource").textContent="Could not reach the live incident feed.";renderAlerts();updateBadge()});
 }
-$("hnBell").addEventListener("click",function(){$("alertModal").classList.add("open");renderAlerts();updateBadge()});
+$("hnBell").addEventListener("click",function(){if(!termsAccepted()){openTerms(true);return}$("alertModal").classList.add("open");renderAlerts();updateBadge()});
 $("alertClose").addEventListener("click",function(){$("alertModal").classList.remove("open")});
 $("alertModal").addEventListener("click",function(e){if(e.target===$("alertModal"))$("alertModal").classList.remove("open")});
 $("alertRadius").addEventListener("change",function(){renderAlerts();updateBadge()});
@@ -643,7 +682,11 @@ else if(/Android/.test(navigator.userAgent)){$("pwaState").textContent="Android 
 else{$("pwaState").textContent="Desktop: Chrome/Edge offer Install via the address-bar icon; otherwise use the phone steps."}
 // SW
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(function(){})})}
+$("termsAgree").addEventListener("click",function(){try{localStorage.setItem(TERMSKEY,"agreed")}catch(e){}$("termsModal").classList.remove("open")});
+$("termsClose").addEventListener("click",function(){$("termsModal").classList.remove("open")});
+$("termsLink").addEventListener("click",function(e){if(e)e.preventDefault();openTerms(!termsAccepted())});
 setNet();renderQ();renderChips();updateBadge();
+if(!termsAccepted()){openTerms(true)}
 if(location.hash==="#install"){$("installModal").classList.add("open")}
 })();
 </script>
