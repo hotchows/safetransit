@@ -216,10 +216,10 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
     <p class="status" id="locStatus">Location: not attached yet.</p>
   </section>
 
-  <section class="card" aria-label="Offline queue">
-    <h2>Offline-first queue <span id="qCount">(0)</span></h2>
-    <button class="queue-toggle" id="queueToggle" aria-expanded="true" aria-controls="queue"><span class="chev" aria-hidden="true">▸</span><span id="queueToggleTxt">Hide queue</span></button>
-    <p class="muted">Subway dead-zone safe: reports persist in this device (localStorage) and retry automatically when the network returns. Nothing is sent without connectivity.</p>
+  <section class="card" aria-label="My saved reports">
+    <h2>My saved reports <span id="qCount">(0)</span></h2>
+    <button class="queue-toggle" id="queueToggle" aria-expanded="true" aria-controls="queue"><span class="chev" aria-hidden="true">▸</span><span id="queueToggleTxt">Hide my reports</span></button>
+    <p class="muted" id="queueExplainer">Reports are saved on this device first and sent automatically when you have internet. Copies stay here after sending so you can view, share, or export them—tap "Wipe this device" anytime to clear them.</p>
     <div id="queue"></div>
     <div class="row">
       <button class="btn secondary" id="syncBtn">🔄 Sync now</button>
@@ -228,7 +228,7 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
       <button class="btn ghost" id="shareBtn">📤 Share to Social Media</button>
     </div>
     <p class="status" id="shareStatus">Not shared yet. Mobile: shares link + attached photo/video to TikTok, X, Instagram, Threads. Desktop: copies link + downloads media.</p>
-    <p class="status" id="syncStatus">Idle.</p>
+    <p class="status" id="syncStatus">No reports saved on this device yet.</p>
   </section>
 
   <div class="tabs" role="tablist" aria-label="Views">
@@ -335,20 +335,21 @@ function nowISO(){return new Date().toISOString()}
 function fmtLocal(iso){try{var d=new Date(iso);var s=d.toLocaleString('en-US',{month:'2-digit',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});return String(s).replace(/,\s*/,' ')}catch(e){return String(iso)}}
 var queueCollapsedOverride=null,expandedItems={};
 function isQueueCollapsed(n){if(queueCollapsedOverride!==null)return queueCollapsedOverride;return n>3}
-function updateQueueToggle(n){var t=$("queueToggle");if(!t)return;var c=isQueueCollapsed(n);t.setAttribute("aria-expanded",c?"false":"true");var txt=$("queueToggleTxt");if(txt)txt.textContent=c?("Show queue ("+n+")"):"Hide queue"}
+function updateQueueToggle(n){var t=$("queueToggle");if(!t)return;var c=isQueueCollapsed(n);t.setAttribute("aria-expanded",c?"false":"true");var txt=$("queueToggleTxt");if(txt)txt.textContent=c?("Show my reports ("+n+")"):("Hide my reports ("+n+")")}
+function updateSavedSummary(q){var s=$("syncStatus");if(!s)return;var sent=q.filter(function(r){return r.synced}).length;var waiting=q.length-sent;if(!q.length){s.textContent="No reports saved on this device yet."}else if(waiting<=0){s.textContent="All "+q.length+" reports sent \u2014 copies kept on this device only."}else{s.textContent=waiting+" waiting to send (will send automatically when online) \u00B7 "+sent+" sent."}}
 function removeFromQueue(id){var q=loadQ().filter(function(r){return r.id!==id});saveQ(q);try{delete expandedItems[id]}catch(e){}renderQ();$("syncStatus").textContent="Removed "+id+" from this device. Queue: "+q.length+"."}
 function renderQ(){
-  var q=loadQ();$("qCount").textContent="("+q.length+")";updateQueueToggle(q.length);
+  var q=loadQ();$("qCount").textContent="("+q.length+")";updateQueueToggle(q.length);updateSavedSummary(q);
   var box=$("queue");box.innerHTML="";
-  if(isQueueCollapsed(q.length)){box.style.display="none";if(!q.length){box.style.display="";box.innerHTML='<p class="muted">Queue empty. One-tap reports will appear here.</p>'}return}
+  if(isQueueCollapsed(q.length)){box.style.display="none";if(!q.length){box.style.display="";box.innerHTML='<p class="muted">No reports saved on this device yet.</p>'}return}
   box.style.display="";
-  if(!q.length){box.innerHTML='<p class="muted">Queue empty. One-tap reports will appear here.</p>';return}
+  if(!q.length){box.innerHTML='<p class="muted">No reports saved on this device yet.</p>';return}
   q.slice().reverse().forEach(function(r){
     var d=document.createElement("div");d.className="queue-item";d.setAttribute("data-id",r.id);
     var open=!!expandedItems[r.id];
     var loc=r.lat?("fuzzed "+Number(Math.round(r.lat*100)/100).toFixed(2)+", "+Number(Math.round(r.lon*100)/100).toFixed(2)+" (~0.7 mi)"):"no GPS";
     var media=r.photo?"Media attached (EXIF-stripped)":"No media";
-    var sync=r.feedState==="confirmed"?"✅ Confirmed (2+ reports)":r.feedState==="pending"?"⏳ Synced — awaiting corroboration":r.synced?"✅ synced (local copy)":"⏳ queued offline-first";
+    var sync=r.feedState==="pending"?"Sent \u2713 \u2014 awaiting another report nearby (copy kept on this device)":(r.feedState==="confirmed"||r.synced)?"Sent \u2713 \u2014 copy kept on this device only":"Waiting to send \u2014 will send automatically when you\u2019re back online";
     var desc=(r.note&&String(r.note).trim())?r.note:"(no description)";
     var head=document.createElement("button");head.className="qi-head";head.setAttribute("aria-expanded",open?"true":"false");head.setAttribute("aria-label","Queue item "+r.id+" — tap to expand details");
     head.innerHTML='<span class="qi-chev" aria-hidden="true">▸</span><span class="qi-summary"><b>'+esc(r.type)+'</b> · <span data-role="qi-time">'+esc(fmtLocal(r.at))+'</span></span>';
@@ -405,11 +406,11 @@ function enqueue(type){
 }
 function autoSync(){
   if(!navigator.onLine)return;
-  var q=loadQ();if(!q.length){$("syncStatus").textContent="Idle. Queue empty.";return}
+  var q=loadQ();if(!q.length){updateSavedSummary(q);return}
   // Zero-knowledge design: no report server configured, so there is nowhere that logs IPs.
   // Attempt optional same-origin endpoint if a future server route exists; keep local copy either way.
   var pending=q.filter(function(r){return !r.synced});
-  if(!pending.length){$("syncStatus").textContent="All reports already synced (local copies).";return}
+  if(!pending.length){updateSavedSummary(q);return}
   var gate2=feedGate();
   if(!gate2.ok){$("syncStatus").textContent=gate2.msg+" ("+pending.length+" queued on-device).";return}
   feedMark();
@@ -422,9 +423,9 @@ function autoSync(){
     if(!j)return;
     if(j&&Array.isArray(j.results)){applyFeedResults(j)}
     else{var qq=loadQ().map(function(r){r.synced=true;return r});saveQ(qq);renderQ()}
-    $("syncStatus").textContent="Sync acknowledged by server ("+pending.length+"). Local copies retained.";
+    updateSavedSummary(loadQ());
   }).catch(function(){
-    $("syncStatus").textContent="No report server configured — reports stay encrypted-on-device ("+pending.length+" queued). Export JSON to share manually.";
+    updateSavedSummary(loadQ());
   });
 }
 document.querySelectorAll(".report-btn").forEach(function(b){b.addEventListener("click",function(){var t=b.getAttribute("data-type");var sel=$("reportType");if(sel)sel.value=t;renderChips();enqueue(t)})});
