@@ -1,5 +1,5 @@
-/* SafeTransit Service Worker — offline caching + subway dead-zone queue (cache-first, v11: collapsible queue + expandable details/remove + local-time display + mobile drawer/backdrop/scroll-lock + <=420px header fix + live camera capture + on-device OCR/quick-phrase chips + standalone safe-area nav + anti-abuse corroboration/throttle + OCR confidence gate + opt-in server scene description) */
-const CACHE = 'safetransit-v11';
+/* SafeTransit Service Worker — offline caching + subway dead-zone queue (cache-first, v12: collapsible queue + expandable details/remove + local-time display + mobile drawer/backdrop/scroll-lock + <=420px header fix + live camera capture + on-device OCR/quick-phrase chips + standalone safe-area nav + anti-abuse corroboration/throttle + OCR confidence gate + opt-in server scene description + live-only confirmed feed, no demo data) */
+const CACHE = 'safetransit-v12';
 const CORE = [
   './',
   './index.html',

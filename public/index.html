@@ -95,6 +95,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin:22px 0}
 .hn-burger{display:none;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 10px;font-size:16px;cursor:pointer}
 .hn-bell{position:relative;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 10px;font-size:16px;cursor:pointer}
 .hn-bell-badge{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;border-radius:999px;background:var(--bad);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.hn-bell-badge[hidden]{display:none}
 .hn-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:opacity .18s ease;z-index:54}
 body.nav-open .hn-backdrop{opacity:1;visibility:visible}
 body.nav-open{overflow:hidden}
@@ -277,7 +278,7 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
 <div class="modal" id="alertModal" role="dialog" aria-modal="true" aria-label="Nearby incidents">
   <div class="sheet">
     <h2 style="margin:.2em 0">🔔 Nearby Incidents</h2>
-    <p class="tiny" id="feedSource">Demo Feed (Backend Proxy Pending) — sample data, not live reports.</p>
+    <p class="tiny" id="feedSource">Live incident feed — enable location to see confirmed incidents near you.</p>
     <div class="row" style="margin:8px 0">
       <label for="alertRadius" style="align-self:center">Radius</label>
       <select id="alertRadius" style="max-width:140px">
@@ -329,7 +330,7 @@ function saveQ(q){try{localStorage.setItem(QKEY,JSON.stringify(q))}catch(e){}}
 function setNet(){var on=navigator.onLine;$("netPill").classList.toggle("off",!on);$("netTxt").textContent=on?"Online":"Offline — queuing";if(on){autoSync()}}
 window.addEventListener("online",setNet);window.addEventListener("offline",setNet);
 
-var lastPos=null,lastPhoto=null,lastFile=null,lastStrippedFile=null,deferredPrompt=null,tapCount=0,tapTimer=null,pageLoadAt=Date.now(),liveActive=false;
+var lastPos=null,lastPhoto=null,lastFile=null,lastStrippedFile=null,deferredPrompt=null,tapCount=0,tapTimer=null,pageLoadAt=Date.now(),liveActive=false,feedError=false;
 function nowISO(){return new Date().toISOString()}
 function fmtLocal(iso){try{var d=new Date(iso);var s=d.toLocaleString('en-US',{month:'2-digit',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});return String(s).replace(/,\s*/,' ')}catch(e){return String(iso)}}
 var queueCollapsedOverride=null,expandedItems={};
@@ -384,13 +385,10 @@ function enqueue(type){
   $("note").value="";
   if(bot){$("syncStatus").textContent="Saved on-device only (automated-submission filter). Nothing shared.";$("feedNote").textContent="This submission was held on-device by the spam filter.";return}
   // Nearby-feed contribution: fuzzed to 2 decimals (~0.7 mi), no note/media/reporter info.
-  // held ~10s (aggregation delay) to reduce false alarms before appearing in the feed.
+  // Your report appears in Nearby Incidents only after a second report corroborates it.
   try{
     var flat=lastPos?Math.round(lastPos.lat*100)/100:null,flon=lastPos?Math.round(lastPos.lon*100)/100:null;
-    var feedItem={id:r.id,category:type,area:"Approximate area",lat:flat,lon:flon,at:r.at,visibleAt:Date.now()+10000};
-    var ff=loadFeed();ff.push(feedItem);saveFeed(ff);
-    $("feedNote").textContent="Your anonymized report joins the nearby feed after a ~10s aggregation delay to reduce false alarms.";
-    setTimeout(function(){renderAlerts();updateBadge()},10500);
+    $("feedNote").textContent="Your anonymized report joins the nearby feed once a second report corroborates it.";
     var gate=feedGate();
     if(!gate.ok){$("feedNote").textContent=gate.msg}
     else{feedMark();
@@ -547,61 +545,59 @@ function doShare(){
     function fin(){ $("shareStatus").textContent="Desktop fallback: link "+(done.indexOf("link")!==-1?"copied":"copy manually: "+url)+(files.length?" · stripped copy downloaded for manual upload (no GPS attached).":". No media attached."); }
   }
 }
-// Nearby Incident Alerts — demo feed (backend proxy pending; no exact address/media/reporter shown)
-var AKEY="[safetransit]demofeed.v1",alertPos=null;
-function seedFeed(){var t=Date.now();return[
- {id:"DEMO-A3",category:"Harassment",area:"Near Millbrae Station",lat:37.60,lon:-122.39,at:new Date(t-25*60000).toISOString()},
- {id:"DEMO-B7",category:"Other",area:"Near San Bruno Station",lat:37.63,lon:-122.41,at:new Date(t-3*3600000).toISOString()},
- {id:"DEMO-C1",category:"Medical",area:"Near SFO Station",lat:37.62,lon:-122.38,at:new Date(t-9*3600000).toISOString()},
- {id:"DEMO-D9",category:"Assault",area:"Near Balboa Park Station",lat:37.72,lon:-122.44,at:new Date(t-22*3600000).toISOString()}];}
-function loadFeed(){try{var f=JSON.parse(localStorage.getItem(AKEY)||"null");if(Array.isArray(f))return f}catch(e){}var s=seedFeed();try{localStorage.setItem(AKEY,JSON.stringify(s))}catch(e){}return s}
+// Nearby Incident Alerts — live backend only (no sample data; no exact address/media/reporter shown)
+var AKEY="[safetransit]livefeed.v1",alertPos=null;
+function loadFeed(){try{var f=JSON.parse(localStorage.getItem(AKEY)||"null");if(Array.isArray(f))return f}catch(e){}return[]}
 function saveFeed(f){try{localStorage.setItem(AKEY,JSON.stringify(f))}catch(e){}}
 function havMi(a,b,c,d){var R=3958.8,r=Math.PI/180;var h=Math.sin((c-a)*r/2)*Math.sin((c-a)*r/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)*Math.sin((d-b)*r/2);return 2*R*Math.asin(Math.sqrt(h))}
 function timeAgo(iso){var m=Math.round((Date.now()-new Date(iso).getTime())/60000);if(m<1)return"just now";if(m<60)return m+" min ago";var h=Math.floor(m/60);if(h<24)return h+" hr ago";return Math.floor(h/24)+" d ago"}
-function updateBadge(){var f=loadFeed().filter(function(i){return !i.visibleAt||i.visibleAt<=Date.now()});var rad=Number($("alertRadius")?$("alertRadius").value:2)||2;var n;if(alertPos){n=f.filter(function(i){return havMi(alertPos.lat,alertPos.lon,i.lat,i.lon)<=rad}).length}else{n=f.length}
+function updateBadge(){var f=loadFeed().filter(function(i){return i.confirmed===true});var rad=Number($("alertRadius")?$("alertRadius").value:2)||2;var n;if(alertPos){n=f.filter(function(i){return havMi(alertPos.lat,alertPos.lon,i.lat,i.lon)<=rad}).length}else{n=f.length}
  var b=$("bellBadge");if(!b)return;b.textContent=String(n);b.hidden=(n<=0)}
 function renderAlerts(){
  var list=$("alertList");if(!list)return;list.innerHTML="";
+ if(feedError){list.innerHTML='<p class="muted">Could not reach the live incident feed. Please try again.</p>';return}
+ if(!alertPos){list.innerHTML='<p class="muted">Enable location to see confirmed incidents near you.</p>';return}
  var rad=Number($("alertRadius").value)||2;
- var f=loadFeed().filter(function(i){return !i.visibleAt||i.visibleAt<=Date.now()});
+ var f=loadFeed().filter(function(i){return i.confirmed===true});
  var items=f.map(function(i){return{i:i,d:alertPos?havMi(alertPos.lat,alertPos.lon,i.lat,i.lon):null}})
   .filter(function(x){return x.d==null||x.d<=rad})
   .sort(function(a,b){return new Date(b.i.at)-new Date(a.i.at)});
- if(!items.length){list.innerHTML='<p class="muted">No incidents in the last 24h within '+rad+' mile(s).</p>';return}
+ if(!items.length){list.innerHTML='<p class="muted">No confirmed incidents near you right now.</p>';return}
  items.forEach(function(x){
   if(Date.now()-new Date(x.i.at).getTime()>24*3600000)return;
   var d=document.createElement("div");d.className="alert-item";d.setAttribute("data-incident",x.i.id||"");
   var confirmed=x.i.confirmed===true;
-  var label=liveActive?(confirmed?"Confirmed (2+ reports)":"Live feed report"):esc(x.i.category);
-  d.innerHTML="<b>"+label+"</b>"+(liveActive&&confirmed?" · "+esc(x.i.category):"")+" · "+(x.d==null?"distance unknown — enable location":("~"+x.d.toFixed(1)+" mi · "+esc(x.i.area)))+"<br><span class='tiny'>"+esc(timeAgo(x.i.at))+"</span>";
+  var label="Confirmed (2+ reports)";
+  d.innerHTML="<b>"+label+"</b> · "+esc(x.i.category)+" · "+(x.d==null?"distance unknown — enable location":("~"+x.d.toFixed(1)+" mi · "+esc(x.i.area)))+"<br><span class='tiny'>"+esc(timeAgo(x.i.at))+"</span>";
   if(liveActive&&x.i.id){var cb=document.createElement("button");cb.className="clear-btn";cb.textContent="Not happening / All-clear";cb.setAttribute("aria-label","Report all-clear for "+x.i.id);cb.addEventListener("click",function(){cb.disabled=true;fetch("./api/alerts/clear",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:x.i.id})}).then(function(res){return res.json().then(function(j){return{ok:res.ok,j:j}})}).then(function(out){if(out.ok&&out.j&&out.j.hidden){$("feedNote").textContent="All-clear accepted — incident removed from the feed. Thank you."}else if(out.ok){$("feedNote").textContent="Clear signal recorded ("+(out.j.clears||1)+"/2) — one more community signal removes it."}else{$("feedNote").textContent="Could not record the clear signal."}tryLiveAlerts()}).catch(function(){$("feedNote").textContent="Could not reach the feed — clear signal not recorded.";cb.disabled=false})});d.appendChild(cb)}
   list.appendChild(d);
  });
 }
 function tryLiveAlerts(){
- // Optional live backend: GET ./api/alerts?lat=&lng= (same-origin, fuzzed 2dp). 404/absent → demo feed.
+ // Live backend only: GET ./api/alerts?lat=&lng= (same-origin, fuzzed 2dp). Never falls back to sample data.
  if(!alertPos)return;
+ feedError=false;
  fetch("./api/alerts?lat="+alertPos.lat.toFixed(2)+"&lng="+alertPos.lon.toFixed(2),{cache:"no-store"}).then(function(res){
   if(!res.ok)throw new Error("HTTP "+res.status);
   return res.json();
  }).then(function(j){
-  if(j&&Array.isArray(j.alerts)&&j.alerts.length){saveFeed(j.alerts);liveActive=true;$("feedSource").textContent="Live feed — corroborated community reports, last 24h.";renderAlerts();updateBadge()}
-  else if(j&&Array.isArray(j.alerts)&&liveActive){saveFeed([]);$("feedSource").textContent="Live feed — no active corroborated incidents in range.";renderAlerts();updateBadge()}
- }).catch(function(){liveActive=false;/* demo fallback stays; fetch failure is expected with no backend */});
+  if(j&&Array.isArray(j.alerts)){saveFeed(j.alerts);liveActive=true;feedError=false;$("feedSource").textContent="Live feed — corroborated community reports, last 24h.";renderAlerts();updateBadge()}
+  else{throw new Error("bad feed payload")}
+ }).catch(function(){liveActive=false;feedError=true;$("feedSource").textContent="Could not reach the live incident feed.";renderAlerts();updateBadge()});
 }
 $("hnBell").addEventListener("click",function(){$("alertModal").classList.add("open");renderAlerts();updateBadge()});
 $("alertClose").addEventListener("click",function(){$("alertModal").classList.remove("open")});
 $("alertModal").addEventListener("click",function(e){if(e.target===$("alertModal"))$("alertModal").classList.remove("open")});
 $("alertRadius").addEventListener("change",function(){renderAlerts();updateBadge()});
 $("alertLocBtn").addEventListener("click",function(){
- if(!("geolocation" in navigator)){$("feedNote").textContent="Geolocation unavailable in this browser. Showing demo feed without distances.";return}
+ if(!("geolocation" in navigator)){$("feedNote").textContent="Geolocation unavailable in this browser. No live incidents can be shown without location.";return}
  $("feedNote").textContent="Requesting location (foreground only)…";
  navigator.geolocation.getCurrentPosition(function(p){
   // Fuzz to 2 decimals (~0.7 mi) before any use or send — never exact.
   alertPos={lat:Math.round(p.coords.latitude*100)/100,lon:Math.round(p.coords.longitude*100)/100};
   $("feedNote").textContent="Using approximate location "+alertPos.lat.toFixed(2)+", "+alertPos.lon.toFixed(2)+" (rounded, foreground-only).";
   tryLiveAlerts();renderAlerts();updateBadge();
- },function(e){$("feedNote").textContent="Location unavailable ("+(e&&e.message?e.message:e)+"). Showing demo feed without distances.";},{enableHighAccuracy:false,timeout:9000,maximumAge:600000});
+ },function(e){$("feedNote").textContent="Location unavailable ("+(e&&e.message?e.message:e)+"). No live incidents can be shown without location.";},{enableHighAccuracy:false,timeout:9000,maximumAge:600000});
 });
 // Top sticky Hotchows nav wiring — fixed slide-in drawer + backdrop + scroll lock
 function openHnNav(){var n=$("hnNav");n.classList.add("open");document.body.classList.add("nav-open");$("hnBurger").setAttribute("aria-expanded","true");$("hnBurger").setAttribute("aria-label","Close menu");var b=$("hnBackdrop");if(b){b.hidden=false}}
