@@ -189,7 +189,9 @@ canvas#imgPreview{max-width:100%;border-radius:10px;border:1px solid var(--line)
     <div class="row" style="margin-top:8px">
       <button class="btn ghost" id="gpsBtn">📍 Attach GPS</button>
       <label class="btn ghost" for="photo" style="cursor:pointer">📷 Add photo (EXIF stripped)</label>
+      <label class="btn ghost" for="cameraPhoto" style="cursor:pointer">📸 Take photo</label>
       <input type="file" id="photo" accept="image/*,video/*" hidden>
+      <input type="file" id="cameraPhoto" accept="image/*" capture="environment" hidden>
     </div>
     <canvas id="imgPreview" width="640" height="360" aria-label="Stripped photo preview"></canvas>
     <p class="tiny" id="photoNote">Photos are re-drawn on-device (canvas) so GPS/EXIF metadata is removed before queueing.</p>
@@ -393,6 +395,14 @@ $("gpsBtn").addEventListener("click",function(){
 });
 $("photo").addEventListener("change",function(ev){
   var f=ev.target.files&&ev.target.files[0];if(!f)return;
+  handlePhotoFile(f);
+});
+$("cameraPhoto").addEventListener("change",function(ev){
+  var f=ev.target.files&&ev.target.files[0];if(!f)return;
+  handlePhotoFile(f);
+  try{ev.target.value=""}catch(e){}
+});
+function handlePhotoFile(f){
   lastFile=f;lastStrippedFile=null;
   if(f.type&&f.type.indexOf("video")===0){
     $("imgPreview").style.display="none";lastPhoto=null;
@@ -410,7 +420,7 @@ $("photo").addEventListener("change",function(ev){
     $("photoNote").textContent="Photo attached (EXIF stripped via on-device re-encode). Original file never queued or shared — only the stripped copy is used.";
   };
   img.src=URL.createObjectURL(f);
-});
+}
 $("syncBtn").addEventListener("click",autoSync);
 $("queueToggle").addEventListener("click",function(){var n=loadQ().length;var c=isQueueCollapsed(n);queueCollapsedOverride=!c;renderQ()});
 $("exportBtn").addEventListener("click",function(){
