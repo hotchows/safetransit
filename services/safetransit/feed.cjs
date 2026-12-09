@@ -16,8 +16,19 @@
  *   cell + category within 60 seconds are suppressed as duplicates.
  * - Counter-signal: POST /api/alerts/clear { id } records a community
  *   clear signal; at >= 2 signals the incident is removed from the feed.
+ * - Scene description: POST /api/describe { image: "data:image/...;base64,..." }
+ *   forwards the EXIF-stripped photo (max 2 MB) to a loopback-only CPU
+ *   vision worker (127.0.0.1:3033) in memory only and returns
+ *   { caption: "<one short sentence>" }. Global max 5 per hour (HTTP 429),
+ *   one at a time (HTTP 503 if busy), 15s worker timeout. Image bytes,
+ *   captions, and IP addresses are NEVER written to disk or logs.
  *
- * OWNER START COMMAND:  PORT=3032 node services/safetransit/feed.cjs
+ * OWNER START COMMANDS (worker must be up before /api/describe works):
+ *   llama-server --model ~/models/moondream2/moondream2-q4_k.gguf \
+ *     --mmproj ~/models/moondream2/moondream2-mmproj-f16.gguf \
+ *     --chat-template-file ~/models/moondream2/chat-template.jinja \
+ *     --host 127.0.0.1 --port 3033 --parallel 1 --ctx-size 4096 --threads 4
+ *   PORT=3032 node services/safetransit/feed.cjs
  * Apache proxy (requires sudo to install):
  *   ProxyPass /apps/safetransit/api/ http://127.0.0.1:3032/api/
  *   ProxyPassReverse /apps/safetransit/api/ http://127.0.0.1:3032/api/
@@ -34,6 +45,13 @@ const RATE_MAX_PER_HOUR = 5;
 const DUP_WINDOW_MS = 60 * 1000;
 const CLEAR_MIN = 2;
 const FEED_RADIUS_MI = 2;
+const DESCRIBE_MAX_BYTES = 2 * 1024 * 1024;
+const DESCRIBE_MAX_PER_HOUR = 5;
+const DESCRIBE_TIMEOUT_MS = 15000;
+const VLM_HOST = "127.0.0.1";
+const VLM_PORT = 3033;
+let describeBusy = false;
+let describeHour = { bucket: -1, count: 0 };
 
 // intake: every accepted submission {cell, cat, atMs, dupKey} — 24h TTL.
 // incidents: key -> {id, cell, cat, lat, lon, reports:[atMs...], firstAt,
@@ -73,12 +91,53 @@ function havMi(a, b, c, d) {
     Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
-function readBody(req) {
+function readBody(req, maxBytes) {
+  const cap = maxBytes || Infinity;
   return new Promise((resolve, reject) => {
-    let chunks = [];
-    req.on("data", (c) => { chunks.push(c); });
+    let chunks = [], size = 0;
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > cap) { reject(new Error("too_large")); req.destroy(); return; }
+      chunks.push(c);
+    });
     req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
+  });
+}
+function firstSentence(s) {
+  const one = String(s).replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s+/)[0] || "";
+  return one.slice(0, 300);
+}
+function vlmCaption(dataUrl) {
+  // In-memory forward to the loopback vision worker. Never logs or stores.
+  return new Promise((resolve, reject) => {
+    const payload = JSON.stringify({
+      messages: [{ role: "user", content: [
+        { type: "text", text: "Describe this photo in one short sentence." },
+        { type: "image_url", image_url: { url: dataUrl } },
+      ] }],
+      max_tokens: 60,
+      temperature: 0,
+    });
+    const out = http.request({
+      host: VLM_HOST, port: VLM_PORT, path: "/v1/chat/completions",
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) },
+    }, (r) => {
+      let chunks = [];
+      r.on("data", (c) => { chunks.push(c); });
+      r.on("end", () => {
+        try {
+          const j = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          const t = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+          if (typeof t === "string" && t.trim()) resolve(t.trim());
+          else reject(new Error("no_caption"));
+        } catch (e) { reject(new Error("bad_vlm_response")); }
+      });
+    });
+    out.on("error", () => reject(new Error("vlm_unavailable")));
+    out.setTimeout(DESCRIBE_TIMEOUT_MS, () => { out.destroy(new Error("vlm_timeout")); });
+    out.end(payload);
   });
 }
 
@@ -202,6 +261,65 @@ const server = http.createServer(async (req, res) => {
       if (found.clears >= CLEAR_MIN) found.hidden = true;
       res.writeHead(200);
       res.end(JSON.stringify({ ok: true, clears: found.clears, hidden: found.hidden }));
+      return;
+    }
+    if (u.pathname === "/api/describe" && req.method === "POST") {
+      // Opt-in server scene description. Identity-free: global hourly cap,
+      // single-flight (503 if busy), 15s worker timeout. Image bytes and
+      // captions are never written to disk or logs.
+      let dataUrl = "";
+      try {
+        const body = JSON.parse((await readBody(req, 8 * 1024 * 1024)) || "{}");
+        dataUrl = String(body.image || "");
+      } catch (e) {
+        res.writeHead(413);
+        res.end(JSON.stringify({ ok: false, error: "payload_too_large" }));
+        return;
+      }
+      const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
+      if (!m) {
+        res.writeHead(400);
+        res.end(JSON.stringify({ ok: false, error: "bad_image" }));
+        return;
+      }
+      let buf;
+      try { buf = Buffer.from(m[2].replace(/\s+/g, ""), "base64"); }
+      catch (e) {
+        res.writeHead(400);
+        res.end(JSON.stringify({ ok: false, error: "bad_image" }));
+        return;
+      }
+      if (buf.length === 0 || buf.length > DESCRIBE_MAX_BYTES) {
+        res.writeHead(413);
+        res.end(JSON.stringify({ ok: false, error: "image_too_large" }));
+        return;
+      }
+      prune();
+      const hourBucket = Math.floor(Date.now() / 3600000);
+      if (describeHour.bucket !== hourBucket) describeHour = { bucket: hourBucket, count: 0 };
+      if (describeHour.count >= DESCRIBE_MAX_PER_HOUR) {
+        res.writeHead(429);
+        res.end(JSON.stringify({ ok: false, error: "rate_limited" }));
+        return;
+      }
+      if (describeBusy) {
+        res.writeHead(503);
+        res.end(JSON.stringify({ ok: false, error: "busy" }));
+        return;
+      }
+      describeBusy = true;
+      describeHour.count++;
+      try {
+        const caption = firstSentence(await vlmCaption(dataUrl));
+        if (!caption) throw new Error("no_caption");
+        res.writeHead(200);
+        res.end(JSON.stringify({ ok: true, caption }));
+      } catch (e) {
+        res.writeHead(503);
+        res.end(JSON.stringify({ ok: false, error: "describe_unavailable" }));
+      } finally {
+        describeBusy = false;
+      }
       return;
     }
     if (u.pathname === "/api/health") {
